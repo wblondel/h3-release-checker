@@ -1,0 +1,49 @@
+[tool.poetry]
+name = "h3-releases-auto-follow-up"
+version = "0.1.0"
+description = ""
+authors = [
+    "William BLONDEL <william.blondel@horizontrading.io>"
+]
+readme = "README.md"
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.12"
+msal = "^1.31.1"
+
+[tool.poetry.group.dev]
+optional = true
+
+[tool.poetry.group.dev.dependencies]
+ruff = "^0.8.2"
+memray = "^1.15.0"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+preview = true
+
+select = [
+    "D",  # pydocstyle
+    "D401", # Augment the convention by requiring an imperative mood for all docstrings.
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # pyflakes
+    "I",  # isort
+    "B",  # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "N",  # PEP8 naming conventions
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.format]
+preview = true
