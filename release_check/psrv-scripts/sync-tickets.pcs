@@ -1,0 +1,5 @@
+host localhost
+config port 39085
+login admin admin
+distribution syncTickets HMM 2025.1
+distribution listTickets HMM 2025.1

@@ -1,18 +1,22 @@
 [tool.poetry]
-name = "h3-releases-auto-follow-up"
+name = "release-check"
 version = "0.1.0"
 description = ""
 authors = [
     "William BLONDEL <william.blondel@horizontrading.io>"
 ]
 readme = "README.md"
-package-mode = false
+
+[tool.poetry.scripts]
+release-check = "release_check.cli:main"
 
 [tool.poetry.dependencies]
 python = "^3.12"
 jira = "^3.8.0"
 click = "^8.1.8"
 prettytable = "^3.12.0"
+python-dotenv = "^1.0.1"
+tqdm = "^4.67.1"
 
 [tool.poetry.group.dev]
 optional = true
