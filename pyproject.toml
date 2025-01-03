@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "release-check"
-version = "0.1.0"
+version = "0.2.0"
 description = ""
 authors = [
     "William BLONDEL <william.blondel@horizontrading.io>"
@@ -22,8 +22,7 @@ tqdm = "^4.67.1"
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.8.2"
-memray = "^1.15.0"
+ruff = "^0.8.5"
 
 [build-system]
 requires = ["poetry-core"]

@@ -1,15 +1,10 @@
 import click
 import requests
 from pathlib import Path
-from ..config import config
+from ...core.config import config
 from tqdm import tqdm
 
-@click.group()
-def tools():
-    pass
-
-
-@tools.command(name="update")
+@click.command(name="update")
 @click.option('--name',
               type=click.Choice(["JAVA", "PSRV"], case_sensitive=False),
               multiple=True,
