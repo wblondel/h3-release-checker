@@ -1,65 +1,57 @@
 import click
 import re
-from jira import JIRA
+
+from click import ClickException
+from jira import JIRAError
 from ...core.config import config
-import sys
 import subprocess
 import textwrap
 from prettytable import PrettyTable
-
-def get_unreleased_versions_starting_with(jira, prefix, project_key):
-    versions = jira.project_versions(project_key)
-    filtered = filter(lambda v: matches_format(v.name, prefix) and not v.released, versions)
-
-    return list(filtered)
-
-def matches_format(s, prefix):
-    pattern = rf'^{prefix}-\d{{4}}\.(\d|[1-9]\d)$'
-    return bool(re.match(pattern, s))
+from ...core.services.jira_service import get_jira_service
 
 
 @click.command()
-@click.option('--project-key', prompt=True, default='ET', help="Project key")
-@click.option('--release-prefix', prompt=True, default='H3', help="Release prefix")
-@click.option('--release', prompt=True, default=None, help="Release to check. If none is provided, the latest will be determined automatically.")
+@click.option('--project-key', '-p', prompt=True, default='ET', help="Project key")
+@click.option('--release-prefix', '-r', prompt=True, default='H3', help="Release prefix")
+@click.option('--release', prompt=True, default='', help="Release to check. If none is provided, the latest will be determined automatically.")
 def check(project_key, release_prefix, release):
     """Check release."""
-
-    jira = JIRA(
-        server=config.services.jira.base_url,
-        basic_auth=(config.services.jira.email, config.services.jira.api_key),
-        options={
-            'agile_rest_path': 'agile'
-        }
+    jira = get_jira_service(
+        server_url=config.services.jira.base_url,
+        username=config.services.jira.email,
+        password=config.services.jira.api_key,
     )
 
-    click.echo(f"[PROJECT] {project_key}")
+    click.echo(f"\n[PROJECT] {project_key}")
 
     if not release:
-        versions = get_unreleased_versions_starting_with(jira, release_prefix, project_key)
-        click.echo(f"[VERSIONS] Found {len(versions)} unreleased versions")
-
-        if len(versions) == 0:
-            sys.exit(1)
-
-        sorted_versions = sorted(versions, key=lambda v: getattr(v, 'releaseDate', ''))
-
-        release = sorted_versions[0]
+        try:
+            next_release = jira.get_next_release(
+                project_key=project_key,
+                starts_with=release_prefix,
+            )
+        except JIRAError as e:
+            raise ClickException(e.text)
     else:
-        release = jira.get_project_version_by_name(project_key, release_prefix + "-" + release)
+        next_release = jira.client.get_project_version_by_name(
+            project=project_key,
+            version_name=f"{release_prefix}-{release}"
+        )
 
-    R = "\033[0;31;40m"  # RED
-    G = "\033[0;32;40m"  # GREEN
-    N = "\033[0m"  # Reset
+    red = "\033[0;31;40m"  # RED
+    green = "\033[0;32;40m"  # GREEN
+    reset = "\033[0m"  # Reset
 
-    release_date = getattr(release, 'releaseDate', 'No release date')
-    release_status = G + "Released" + N if release.released else R + "Unreleased" + N
+    release_date = getattr(next_release, 'releaseDate', 'No release date')
+    release_status = green + "Released" + reset if next_release.released else red + "Unreleased" + reset
 
-    click.echo(f"[VERSION] Name: {release.name} | {release_status} | Release Date: {release_date}")
+    click.echo(f"[VERSION] Name: {next_release.name} | {release_status} | Release Date: {release_date}")
 
     # Search for issues in the specified version
-    jql_query = f'project = {project_key} AND fixVersion = "{release.name}"'
-    issues = jira.search_issues(jql_query)
+    issues = jira.get_issues_in_release(
+        project_key=project_key,
+        release=next_release,
+    )
 
     click.echo(f"[TICKETS] [JIRA] Found {len(issues)} tickets on Jira.")
     tickets_from_jira = [issue.key for issue in issues]
@@ -73,15 +65,18 @@ def check(project_key, release_prefix, release):
             exit(1)
 
     # Get tickets for given release from PSRV
+    java_path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / 'java.exe'
+    psrv_cli_path = config.filesystem.path / 'bin' / 'psrv' / 'psrv-cli.jar'
+
     result = subprocess.run(
         [
-            ".\\psrv\\jdk\\zulu17.54.21-ca-jdk17.0.13-win_x64\\bin\\java.exe",
+            java_path,
             "-jar",
-            ".\\psrv\\psrv-cli.jar",
+            psrv_cli_path,
             "distribution",
             "listTickets",
             distribution,
-            release.name[len(release_prefix)+1:]
+            next_release.name[len(release_prefix)+1:]
         ],
         capture_output=True,
         text=True,
@@ -122,14 +117,14 @@ def check(project_key, release_prefix, release):
         # Delivered = 10114
         # Officially released = 10701
         if issue.fields.status.id not in ["10113", "10114", "10701"]:
-            status = R + issue.fields.status.name + N
+            status = red + issue.fields.status.name + reset
         else:
-            status = G + issue.fields.status.name + N
+            status = green + issue.fields.status.name + reset
 
         if issue.key in tickets_from_psrv:
-            is_in_psrv = G + "YES" + N
+            is_in_psrv = green + "YES" + reset
         else:
-            is_in_psrv = R + "NO" + N
+            is_in_psrv = red + "NO" + reset
 
         table.add_row([
             issue.key,

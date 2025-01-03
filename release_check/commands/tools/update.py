@@ -15,12 +15,17 @@ from tqdm import tqdm
 def update(names: tuple[str, ...]):
     if "psrv" in names or not names:
         _update_psrv()
+        _update_psrv_cli()
     if "java" in names or not names:
         _update_java()
 
 
 def _update_psrv():
-    temp_file = _download_file("https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar", "psrv.jar", to_cache=True)
+    temp_file = _download_file(
+        "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar",
+        "psrv.jar",
+        to_cache=True
+    )
     path : Path = config.filesystem.path / 'bin' / 'psrv'
     path.mkdir(parents=True, exist_ok=True)
     new_file = path / temp_file.name
@@ -29,6 +34,19 @@ def _update_psrv():
     click.echo(f"PSRV installed to: {new_file.resolve()}")
     return new_file
 
+def _update_psrv_cli():
+    temp_file = _download_file(
+        "https://artifactory.hsoftware.com/artifactory/ingalys-release/com.ingalys.psrv/psrv-cli/6.65.0/psrv-cli-6.65.0-all.jar",
+        "psrv-cli.jar",
+        to_cache=True
+    )
+    path : Path = config.filesystem.path / 'bin' / 'psrv'
+    path.mkdir(parents=True, exist_ok=True)
+    new_file = path / temp_file.name
+    shutil.move(temp_file, new_file)
+
+    click.echo(f"PSRV CLI installed to: {new_file.resolve()}")
+    return new_file
 
 def _update_java():
     file = _download_file("https://cdn.azul.com/zulu/bin/zulu17.54.21-ca-jdk17.0.13-win_x64.zip", "zulu.zip", to_cache=True)
