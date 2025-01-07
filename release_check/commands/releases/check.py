@@ -1,3 +1,5 @@
+import platform
+
 import click
 import re
 
@@ -65,7 +67,13 @@ def check(project_key, release_prefix, release):
             exit(1)
 
     # Get tickets for given release from PSRV
-    java_path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / 'java.exe'
+    system = platform.system().lower()
+    if system == "windows":
+        java_exec = "java.exe"
+    else:
+        java_exec = "java"
+
+    java_path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / java_exec
     psrv_cli_path = config.filesystem.path / 'bin' / 'psrv' / 'psrv-cli.jar'
 
     result = subprocess.run(
@@ -81,6 +89,12 @@ def check(project_key, release_prefix, release):
         capture_output=True,
         text=True,
     )
+    try:
+        result.check_returncode()
+    except subprocess.CalledProcessError as r:
+        click.echo(r, err=True)
+        #raise ClickException(f"{r.stderr}")
+
     clean_output = result.stdout.strip()
 
     if clean_output:

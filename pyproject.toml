@@ -17,6 +17,9 @@ click = "^8.1.8"
 prettytable = "^3.12.0"
 python-dotenv = "^1.0.1"
 tqdm = "^4.67.1"
+extra-platforms = "^2.0.0"
+requests = "^2.32.3"
+psutil = "^6.1.1"
 
 [tool.poetry.group.dev]
 optional = true

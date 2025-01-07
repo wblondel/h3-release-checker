@@ -1,5 +1,8 @@
 import click
+
+from .stop import stop
 from .update import update
+from .start import start
 
 @click.group(name='tools')
 def tools_group():
@@ -7,3 +10,5 @@ def tools_group():
     pass
 
 tools_group.add_command(update)
+tools_group.add_command(start)
+tools_group.add_command(stop)
