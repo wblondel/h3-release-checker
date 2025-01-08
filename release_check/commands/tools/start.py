@@ -3,7 +3,8 @@ from time import sleep
 
 import click
 import requests
-from click import ClickException
+from requests import RequestException
+
 from ...core.config import config
 import subprocess
 import platform
@@ -27,6 +28,7 @@ def _start_psrv():
             '-jar', psrv_path.resolve(),
             '-home', config.filesystem.path / 'data' / 'psrv' / 'server',
             '-toolsHome', config.filesystem.path / 'data' / 'psrv' / 'tools',
+            '-serverUrl', 'http://127.0.0.1:39085',
             '-httpPort', '39085',
             '-agentPort', '39086',
             '-websocketPort', '39087',
@@ -51,11 +53,11 @@ def _start_psrv():
     click.echo("Waiting for PSRV good health status...")
     while True:
         try:
-            r = requests.get("http://localhost:39085", timeout=0.2)
+            r = requests.get("http://127.0.0.1:39085", timeout=0.2)
 
             if r.status_code == 200:
                 break
-        except requests.exceptions.ConnectionError:
+        except RequestException:
             click.echo("PSRV is down. Waiting for 5 seconds...")
             sleep(5)
 

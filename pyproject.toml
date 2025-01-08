@@ -20,6 +20,7 @@ tqdm = "^4.67.1"
 extra-platforms = "^2.0.0"
 requests = "^2.32.3"
 psutil = "^6.1.1"
+beautifulsoup4 = "^4.12.3"
 
 [tool.poetry.group.dev]
 optional = true

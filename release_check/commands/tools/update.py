@@ -4,9 +4,9 @@ import shutil
 import click
 import requests
 from pathlib import Path
-
+from bs4 import BeautifulSoup
 from click import ClickException
-
+from urllib.parse import urljoin
 from ...core.config import config
 from tqdm import tqdm
 import platform
@@ -17,44 +17,92 @@ import platform
                 type=click.Choice(["java", "psrv"]),
                 nargs=-1,
                 )
-def update(names: tuple[str, ...]):
+@click.option('--dry-run/--no-dry-run', default=False)
+def update(names: tuple[str, ...], dry_run: bool):
     """Update the PSRV, its CLI, and Java JDK"""
+    if dry_run:
+        click.secho("!!! DRY RUN !!!\n", fg="yellow")
+
     if "psrv" in names or not names:
-        _update_psrv()
-        _update_psrv_cli()
+        _update_psrv(dry_run)
+        _update_psrv_cli(dry_run)
     if "java" in names or not names:
-        _update_java()
+        _update_java(dry_run)
 
 
-def _update_psrv():
-    temp_file = _download_file(
-        "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar",
+def _update_psrv(dry_run: bool = False):
+    latest_build_url = _get_latest_psrv_build_url()
+
+    tmp_file = _download_file(
+        latest_build_url,
         "psrv.jar",
-        to_cache=True
+        to_cache=True,
+        dry_run=dry_run,
     )
-    path: Path = config.filesystem.path / 'bin' / 'psrv'
-    path.mkdir(parents=True, exist_ok=True)
-    new_file = path / temp_file.name
-    shutil.move(temp_file, new_file)
+
+    dst_dir: Path = config.filesystem.path / 'bin' / 'psrv'
+    new_file = _move_to_storage(tmp_file, dst_dir, dry_run)
 
     click.echo(f"PSRV installed to: {new_file.resolve()}\n")
+
     return new_file
 
 
-def _update_psrv_cli():
-    temp_file = _download_file(
+def _update_psrv_cli(dry_run: bool = False):
+    tmp_file = _download_file(
         "https://artifactory.hsoftware.com/artifactory/ingalys-release/com.ingalys.psrv/psrv-cli/6.65.0/psrv-cli-6.65.0-all.jar",
         "psrv-cli.jar",
-        to_cache=True
+        to_cache=True,
+        dry_run=dry_run,
     )
-    path: Path = config.filesystem.path / 'bin' / 'psrv'
-    path.mkdir(parents=True, exist_ok=True)
-    new_file = path / temp_file.name
-    shutil.move(temp_file, new_file)
+
+    dst_dir: Path = config.filesystem.path / 'bin' / 'psrv'
+    new_file = _move_to_storage(tmp_file, dst_dir, dry_run)
 
     click.echo(f"PSRV CLI installed to: {new_file.resolve()}\n")
+
     return new_file
 
+def _update_java(dry_run: bool = False):
+    url = _get_appropriate_jdk()
+    file = _download_file(
+        url=url,
+        filename="zulu.zip",
+        to_cache=True,
+        dry_run=dry_run,
+    )
+
+    temp_extract_path: Path = config.cache.path / 'bin' / 'zulu'
+
+    target_folder = config.filesystem.path / 'bin' / 'zulu'
+    if not dry_run:
+        _extract_with_progress(file, temp_extract_path)
+        file.unlink(missing_ok=True)
+
+        # Move folder in cache to storage
+        extracted_contents = list(temp_extract_path.iterdir())
+        if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
+            raise ValueError("Expected a single folder in the zip file")
+
+        jdk_folder = extracted_contents[0]
+
+        click.echo(f"Moving content to {target_folder}...")
+        for item in jdk_folder.iterdir():
+            destination = target_folder / item.name
+
+            if destination.exists():
+                if destination.is_dir():
+                    shutil.rmtree(destination)
+                else:
+                    os.remove(destination)
+
+            shutil.move(item, destination)
+
+        shutil.rmtree(temp_extract_path)
+
+    click.echo(f"Java installed to: {target_folder.resolve()}\n")
+
+    return target_folder
 
 def _get_appropriate_jdk():
     azul_metadata_api_base_url = "https://api.azul.com/metadata/v1"
@@ -123,42 +171,7 @@ def _get_appropriate_jdk():
 
     return highest_build["download_url"]
 
-
-def _update_java():
-    url = _get_appropriate_jdk()
-    file = _download_file(url, "zulu.zip", to_cache=True)
-    temp_extract_path: Path = config.cache.path / 'bin' / 'zulu'
-    _extract_with_progress(file, temp_extract_path)
-    file.unlink(missing_ok=True)
-
-    # Move folder in cache to storage
-    extracted_contents = list(temp_extract_path.iterdir())
-    if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
-        raise ValueError("Expected a single folder in the zip file")
-
-    jdk_folder = extracted_contents[0]
-    target_folder = config.filesystem.path / 'bin' / 'zulu'
-
-    click.echo(f"Moving content to {target_folder}...")
-    for item in jdk_folder.iterdir():
-        destination = target_folder / item.name
-
-        if destination.exists():
-            if destination.is_dir():
-                shutil.rmtree(destination)
-            else:
-                os.remove(destination)
-
-        shutil.move(item, destination)
-
-    shutil.rmtree(temp_extract_path)
-
-    click.echo(f"Java installed to: {target_folder.resolve()}\n")
-
-    return temp_extract_path
-
-
-def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False):
+def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False, dry_run: bool = False):
     if to_cache:
         root_path: Path = config.cache.path
     else:
@@ -166,25 +179,27 @@ def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False):
 
     bin_path = root_path / "bin"
 
-    Path(bin_path).mkdir(
-        mode=0o760,
-        exist_ok=True,
-        parents=True,
-    )
+    if not dry_run:
+        Path(bin_path).mkdir(
+            mode=0o760,
+            exist_ok=True,
+            parents=True,
+        )
 
     click.echo(url)
-    with requests.get(url, stream=True) as response:
-        total = int(response.headers.get("content-length", 0))
-        filepath = bin_path / filename
+    filepath = bin_path / filename
 
-        with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
-                                                unit_divisor=1024) as bar:
-            for chunk in response.iter_content(chunk_size=10 * chunk_size):
-                size = file.write(chunk)
-                bar.update(size)
+    if not dry_run:
+        with requests.get(url, stream=True) as response:
+            total = int(response.headers.get("content-length", 0))
+
+            with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
+                                                    unit_divisor=1024) as bar:
+                for chunk in response.iter_content(chunk_size=10 * chunk_size):
+                    size = file.write(chunk)
+                    bar.update(size)
 
     return filepath
-
 
 def _extract_with_progress(zip_path: Path, extract_path: Path) -> None:
     """Extract a ZIP file while showing a progress bar.
@@ -216,3 +231,23 @@ def _extract_with_progress(zip_path: Path, extract_path: Path) -> None:
         click.echo(f"Error: Permission denied when accessing {extract_path}")
     except Exception as e:
         click.echo(f"Error extracting zip file: {str(e)}")
+
+def _get_latest_psrv_build_url():
+    base = "https://psrv.pages.hsoftware.com/fmk2-psrv/"
+    response = requests.get(base)
+    soup = BeautifulSoup(response.content, "html.parser")
+
+    latest_build_p = soup.find(lambda tag: tag.name == "p" and "Latest build" in tag.text)
+    latest_build_a = latest_build_p.find("a", href=True)
+    latest_build_url = urljoin(base, latest_build_a["href"])
+
+    return latest_build_url
+
+def _move_to_storage(tmp_file: Path, dst_dir: Path, dry_run: bool = False):
+    new_file = dst_dir / tmp_file.name
+
+    if not dry_run:
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(tmp_file, new_file)
+
+    return new_file
