@@ -1,6 +1,8 @@
 import os
 import zipfile
 import shutil
+from typing import Optional
+
 import click
 import requests
 from pathlib import Path
@@ -10,6 +12,7 @@ from urllib.parse import urljoin
 from ...core.config import config
 from tqdm import tqdm
 import platform
+import re
 
 
 @click.command(name="update")
@@ -24,14 +27,22 @@ def update(names: tuple[str, ...], dry_run: bool):
         click.secho("!!! DRY RUN !!!\n", fg="yellow")
 
     if "psrv" in names or not names:
-        _update_psrv(dry_run)
-        _update_psrv_cli(dry_run)
+        _, psrv_version = _update_psrv(dev_build=False, dry_run=dry_run)
+        _update_psrv_cli(
+            psrv_version=psrv_version,
+            dry_run=dry_run
+        )
     if "java" in names or not names:
         _update_java(dry_run)
 
 
-def _update_psrv(dry_run: bool = False):
-    latest_build_url = _get_latest_psrv_build_url()
+def _update_psrv(dev_build: bool = False, dry_run: bool = False):
+    if dev_build:
+        latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar"
+        version = "7.0.0"
+    else:
+        latest_build_url = _get_latest_psrv_build_url()
+        version = _extract_psrv_version_from_url(latest_build_url)
 
     tmp_file = _download_file(
         latest_build_url,
@@ -45,12 +56,23 @@ def _update_psrv(dry_run: bool = False):
 
     click.echo(f"PSRV installed to: {new_file.resolve()}\n")
 
-    return new_file
+    return new_file, version
 
 
-def _update_psrv_cli(dry_run: bool = False):
+def _update_psrv_cli(
+        psrv_version: Optional[str] = None,
+        dry_run: bool = False
+):
+    if not psrv_version:
+        latest_psrv_build_url = _get_latest_psrv_build_url()
+        psrv_version = _extract_psrv_version_from_url(latest_psrv_build_url)
+
+    base = ("https://artifactory.hsoftware.com/artifactory/ingalys-release/com.ingalys.psrv/psrv-cli/"
+            "{0}/psrv-cli-{0}-all.jar")
+    url = base.format(psrv_version)
+
     tmp_file = _download_file(
-        "https://artifactory.hsoftware.com/artifactory/ingalys-release/com.ingalys.psrv/psrv-cli/6.65.0/psrv-cli-6.65.0-all.jar",
+        url,
         "psrv-cli.jar",
         to_cache=True,
         dry_run=dry_run,
@@ -251,3 +273,9 @@ def _move_to_storage(tmp_file: Path, dst_dir: Path, dry_run: bool = False):
         shutil.move(tmp_file, new_file)
 
     return new_file
+
+
+def _extract_psrv_version_from_url(latest_build_url):
+    version = re.search(r'[\w-]+-(\d+\.\d+\.\d+)', latest_build_url).group(1)
+
+    return version

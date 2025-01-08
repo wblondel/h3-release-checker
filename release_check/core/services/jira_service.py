@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Optional, List, Dict, Any
 
 from click import ClickException
-from jira import JIRA
+from jira import JIRA, Issue
 from jira.exceptions import JIRAError
 import click
 from jira.resources import Version
@@ -44,7 +44,7 @@ class JiraService:
             else:
                 raise click.ClickException(f"Failed to connect to Jira: {str(e)}")
 
-    def get_issue(self, issue_key: str) -> Dict[str, Any]:
+    def get_issue(self, issue_key: str) -> Issue:
         """
         Get issue details by key.
 
@@ -52,18 +52,10 @@ class JiraService:
             issue_key: The Jira issue key (e.g., 'PROJ-123')
 
         Returns:
-            Dict containing issue details
+            Issue
         """
         try:
-            issue = self.client.issue(issue_key)
-            return {
-                'key': issue.key,
-                'summary': issue.fields.summary,
-                'status': issue.fields.status.name,
-                'assignee': issue.fields.assignee.displayName if issue.fields.assignee else None,
-                'priority': issue.fields.priority.name if issue.fields.priority else None,
-                'description': issue.fields.description
-            }
+            return self.client.issue(issue_key)
         except JIRAError as e:
             if e.status_code == 404:
                 raise click.ClickException(f"Issue {issue_key} not found")

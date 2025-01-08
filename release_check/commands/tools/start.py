@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from time import sleep
 
@@ -22,12 +23,16 @@ def _start_psrv():
     java_path: Path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / java_exec
     psrv_path: Path = config.filesystem.path / 'bin' / 'psrv' / 'psrv.jar'
 
+    env = os.environ.copy()
+    horizon_home = config.filesystem.path / 'data' / 'psrv'
+    horizon_home.mkdir(parents=True, exist_ok=True)
+    env['HORIZON_HOME'] = str(horizon_home.resolve())
+
     command = [
             java_path.resolve(),
             '-DredirectOutput=false',
             '-jar', psrv_path.resolve(),
-            '-home', config.filesystem.path / 'data' / 'psrv' / 'server',
-            '-toolsHome', config.filesystem.path / 'data' / 'psrv' / 'tools',
+            # '-shallowClone', 'true', default is true
             '-serverUrl', 'http://127.0.0.1:39085',
             '-httpPort', '39085',
             '-agentPort', '39086',
@@ -45,10 +50,11 @@ def _start_psrv():
         stderr=subprocess.PIPE,
         stdin=subprocess.PIPE,
         start_new_session=True,
-        creationflags=subprocess.DETACHED_PROCESS
+        creationflags=subprocess.DETACHED_PROCESS,
+        env=env,
     )
 
-    click.echo("PSRV started.")
+    click.echo(f"PSRV started with PID {process.pid}.")
 
     click.echo("Waiting for PSRV good health status...")
     while True:
