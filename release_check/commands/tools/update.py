@@ -27,7 +27,7 @@ def update(names: tuple[str, ...], dry_run: bool):
         click.secho("!!! DRY RUN !!!\n", fg="yellow")
 
     if "psrv" in names or not names:
-        _, psrv_version = _update_psrv(dev_build=False, dry_run=dry_run)
+        _, psrv_version = _update_psrv(dev_build=True, dry_run=dry_run)
         _update_psrv_cli(
             psrv_version=psrv_version,
             dry_run=dry_run
@@ -37,12 +37,15 @@ def update(names: tuple[str, ...], dry_run: bool):
 
 
 def _update_psrv(dev_build: bool = False, dry_run: bool = False):
+    version = None
+
     if dev_build:
         latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar"
-        version = "7.0.0"
+        version = "7.0.2"
     else:
         latest_build_url = _get_latest_psrv_build_url()
         version = _extract_psrv_version_from_url(latest_build_url)
+        click.echo(version)
 
     tmp_file = _download_file(
         latest_build_url,
@@ -213,6 +216,8 @@ def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False, dry
 
     if not dry_run:
         with requests.get(url, stream=True) as response:
+            response.raise_for_status()
+
             total = int(response.headers.get("content-length", 0))
 
             with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,

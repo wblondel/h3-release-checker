@@ -12,6 +12,9 @@ from prettytable import PrettyTable
 from ...core.services.jira_service import get_jira_service
 import os
 
+from ...core.utils.path_helper import get_java_exec_path, get_psrv_cli_jar_path
+
+
 def _configure_psrv_cli_profile():
     system = platform.system().lower()
     if system == "windows":
@@ -122,7 +125,10 @@ def check(project_key, release_prefix, release):
     tickets_from_jira_release = [issue.key for issue in issues]
     click.echo(f"[TICKETS] [JIRA] " + ', '.join(tickets_from_jira_release))
 
-    # Step 4: Get tickets from PSRV
+    # Step 4a: Run PSRV
+
+
+    # Step 4b: Get tickets from PSRV (Run psrv-cli)
     match release_prefix:
         case "H3":
             distribution = "HMM"
@@ -130,14 +136,8 @@ def check(project_key, release_prefix, release):
             print("Distribution not found.")
             exit(1)
 
-    system = platform.system().lower()
-    if system == "windows":
-        java_exec = "java.exe"
-    else:
-        java_exec = "java"
-
-    java_path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / java_exec
-    psrv_cli_path = config.filesystem.path / 'bin' / 'psrv' / 'psrv-cli.jar'
+    java_path = get_java_exec_path()
+    psrv_cli_path = get_psrv_cli_jar_path()
 
     _configure_psrv_cli_profile()
 

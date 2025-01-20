@@ -1,0 +1,84 @@
+from ...core.config import config
+from pathlib import Path
+import os
+import subprocess
+import requests
+from requests import RequestException
+
+
+class PsrvService:
+    """Service for interacting with PSRV."""
+
+    def __init__(
+            self,
+            java_path: Path,
+            psrv_path: Path,
+            horizon_home_path: Path,
+            server_url: str,
+            http_port: int,
+            agent_port: int,
+            websocket_port: int,
+            env: str,
+            ssh_private_key: str,
+            setup: str,
+            artifactory_host: str,
+            remote_repository: str,
+    ):
+        """Initialize the PSRV service."""
+        self.java_path = java_path
+        self.psrv_path = psrv_path
+        self.horizon_home_path = horizon_home_path
+        self.process = None
+        self.server_url = server_url
+        self.http_port = http_port
+        self.agent_port = agent_port
+        self.websocket_port = websocket_port
+        self.env = env
+        self.ssh_private_key = ssh_private_key
+        self.setup = setup
+        self.artifactory_host = artifactory_host
+        self.remote_repository = remote_repository
+
+    def start(self):
+        """Start the PSRV."""
+
+        env = os.environ.copy()
+        self.horizon_home_path.mkdir(parents=True, exist_ok=True)
+        env['HORIZON_HOME'] = str(self.horizon_home_path.resolve())
+
+        command = [
+            self.java_path.resolve(),
+            '-DredirectOutput=false',
+            '-jar', self.psrv_path.resolve(),
+            # '-shallowClone', 'true', default is true
+            '-serverUrl', self.server_url,
+            '-httpPort', self.http_port,
+            '-agentPort', self.agent_port,
+            '-websocketPort', self.websocket_port,
+            '-env', self.env,
+            '-sshPrivateKey', self.ssh_private_key,
+            '-setup', self.setup,
+            '-artifactoryHost', self.artifactory_host,
+            '-remoteRepository', self.remote_repository,
+        ]
+
+        process = subprocess.Popen(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            stdin=subprocess.PIPE,
+            start_new_session=True,
+            creationflags=subprocess.DETACHED_PROCESS,
+            env=env,
+        )
+
+        self.process = process
+
+    def is_healthy(self):
+        try:
+            r = requests.get(self.server_url, timeout=0.2)
+
+            if r.status_code == 200:
+                return True
+        except RequestException:
+            return False
