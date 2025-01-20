@@ -1,10 +1,14 @@
+import psutil
+from boltons.typeutils import classproperty
+from psutil import NoSuchProcess
+
 from ...core.config import config
 from pathlib import Path
 import os
 import subprocess
 import requests
 from requests import RequestException
-
+from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 class PsrvService:
     """Service for interacting with PSRV."""
@@ -52,9 +56,9 @@ class PsrvService:
             '-jar', self.psrv_path.resolve(),
             # '-shallowClone', 'true', default is true
             '-serverUrl', self.server_url,
-            '-httpPort', self.http_port,
-            '-agentPort', self.agent_port,
-            '-websocketPort', self.websocket_port,
+            '-httpPort', str(self.http_port),
+            '-agentPort', str(self.agent_port),
+            '-websocketPort', str(self.websocket_port),
             '-env', self.env,
             '-sshPrivateKey', self.ssh_private_key,
             '-setup', self.setup,
@@ -82,3 +86,46 @@ class PsrvService:
                 return True
         except RequestException:
             return False
+
+    @property
+    def pid(self):
+        instance_pid = None
+
+        if self.process:
+            instance_pid = self.process.pid
+
+        return instance_pid
+
+    @classmethod
+    def stop(cls, instance=None):
+        if instance is None or instance is cls:
+            try:
+                f_pid = cls.file_pid
+
+                if f_pid is None:
+                    return
+
+                p = psutil.Process(f_pid)
+                p.terminate()
+            except NoSuchProcess as e:
+                print(e)
+                pass
+            finally:
+                pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
+                pid_path.unlink(missing_ok=True)
+        else:
+            print("Stop instance")
+            if instance.process:
+                instance.process.terminate() # SIGTERM
+
+    @classproperty
+    def file_pid(self):
+        pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
+
+        file_pid = None
+
+        if pid_path.is_file():
+            with pid_path.open('r') as f:
+                file_pid = int(f.readline().strip())
+
+        return file_pid

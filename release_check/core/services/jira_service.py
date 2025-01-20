@@ -207,7 +207,7 @@ class JiraService:
             raise ClickException(f"Invalid release type: {type(release)}")
 
         jql_query = f'project = {project_key} AND fixVersion = "{release_name}"'
-        issues = self.client.search_issues(jql_query)
+        issues = self.client.search_issues(jql_str=jql_query, maxResults=False)
 
         return issues
 

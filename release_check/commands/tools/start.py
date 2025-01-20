@@ -3,15 +3,13 @@
 from time import sleep
 
 import click
-import requests
-from requests import RequestException
 
 from ...core.config import config
 from ...core.services.psrv_service import PsrvService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
-def _start_psrv():
+def _start_psrv() -> PsrvService:
     click.echo("Starting the PSRV...")
 
     psrv = PsrvService(
@@ -31,7 +29,7 @@ def _start_psrv():
 
     psrv.start()
 
-    click.echo(f"PSRV started with PID {psrv.process.pid}.")
+    click.echo(f"PSRV started with PID {psrv.pid}.")
 
     click.echo("Waiting for PSRV good health status...")
     while True:
@@ -42,20 +40,15 @@ def _start_psrv():
             sleep(5)
     click.echo("PSRV health is good!")
 
-
-def _start_psrv_cli():
-    click.echo("Starting the PSRV CLI...")
+    return psrv
 
 
 @click.command(name='start')
 @click.argument('name',
-                type=click.Choice(['psrv', 'psrv-cli']),
+                type=click.Choice(['psrv']),
                 nargs=1
                 )
 def start(name):
-    """Start the PSRV or its CLI"""
-    if "psrv-cli" in name:
-        _start_psrv_cli()
-    elif "psrv" in name:
+    """Start the chosen tool."""
+    if "psrv" in name:
         _start_psrv()
-
