@@ -105,36 +105,34 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
         click.echo("PSRV health is good!")
     #</editor-fold>
 
-    #<editor-fold desc="Log into PSRV web interface">
-    psrv_session = requests.Session()
+    with requests.Session() as psrv_session:
+        # <editor-fold desc="Log into PSRV web interface">
+        payload = {
+            "login": "admin",
+            "password": "admin",
+        }
+        r1 = psrv_session.post(f"{psrv.server_url}/api/login", data=payload)
+        r1.raise_for_status()
+        # </editor-fold>
 
-    payload = {
-        "login": "admin",
-        "password": "admin",
-    }
+        #<editor-fold desc="Hard reset repo">
+        if hard_reset_repo:
+            r2 = psrv_session.post(f"{psrv.server_url}/api/repo/reset/repo")
+            r2.raise_for_status()
+        #</editor-fold>
 
-    response = psrv_session.post("http://127.0.0.1:39085/api/login", data=payload)
-    response.raise_for_status()
-    # </editor-fold>
+        #<editor-fold desc="Get release info from PSRV">
+        match release_prefix:
+            case "H3":
+                distribution = "HMM"
+            case _:
+                print("Distribution not found.")
+                exit(1)
 
-    #<editor-fold desc="Hard reset repo">
-    if hard_reset_repo:
-        response = psrv_session.post("http://127.0.0.1:39085/api/repo/reset/repo")
-        response.raise_for_status()
-    #</editor-fold>
-
-    #<editor-fold desc="Get release info from PSRV">
-    match release_prefix:
-        case "H3":
-            distribution = "HMM"
-        case _:
-            print("Distribution not found.")
-            exit(1)
-
-    response = psrv_session.get(f"http://127.0.0.1:39085/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
-    response.raise_for_status()
-    release_info = response.json()
-    # </editor-fold>
+        r3 = psrv_session.get(f"{psrv.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
+        r3.raise_for_status()
+        release_info = r3.json()
+        # </editor-fold>
 
     #<editor-fold desc="Stop PSRV">
     if stop_psrv:
@@ -279,3 +277,4 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
 
     click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
+
