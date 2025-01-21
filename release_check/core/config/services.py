@@ -20,4 +20,15 @@ services = {
         'email': getenv('JIRA_EMAIL'),
         'api_key': getenv('JIRA_API_KEY'),
     },
+    'psrv': {
+        'server_url': getenv('PSRV_SERVER_URL'),
+        'http_port': getenv('PSRV_HTTP_PORT'),
+        'agent_port': getenv('PSRV_AGENT_PORT'),
+        'websocket_port': getenv('PSRV_WEBSOCKET_PORT'),
+        'env': getenv('PSRV_ENV'),
+        'ssh_private_key': getenv('PSRV_SSH_PRIVATE_KEY'),
+        'setup': getenv('PSRV_SETUP'),
+        'artifactory_host': getenv('PSRV_ARTIFACTORY_HOST'),
+        'packaging_repository': getenv('PSRV_PACKAGING_REPOSITORY'),
+    }
 }

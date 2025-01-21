@@ -30,6 +30,10 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
     )
     #</editor-fold>
 
+    #<editor-fold desc="Get PSRV config">
+    psrv_config = config.services.psrv
+    #</editor-fold>
+
     #<editor-fold desc="Get release information from Jira">
     click.echo(f"\n[PROJECT] {project_key}")
 
@@ -73,6 +77,7 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
 
     #<editor-fold desc="Start PSRV">
     psrv = None
+
     if start_psrv:
         click.echo("Starting the PSRV...")
 
@@ -80,15 +85,15 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
             java_path=get_java_exec_path(),
             psrv_path=get_psrv_jar_path(),
             horizon_home_path=config.filesystem.path / 'data' / 'psrv',
-            server_url="http://127.0.0.1:39085",
-            http_port=39085,
-            agent_port=39086,
-            websocket_port=39087,
-            env="DEV",
-            ssh_private_key='C:\\Users\\wblondel\\.ssh\\id_rsa_gitlab_for_psrv',
-            setup="DEVELOPMENT",
-            artifactory_host="artifactory.hsoftware.com",
-            remote_repository="https://gitlab.hsoftware.com/h3-packaging/hmm-packaging.git"
+            server_url=psrv_config.server_url,
+            http_port=psrv_config.http_port,
+            agent_port=psrv_config.agent_port,
+            websocket_port=psrv_config.websocket_port,
+            env=psrv_config.env,
+            ssh_private_key=psrv_config.ssh_private_key,
+            setup=psrv_config.setup,
+            artifactory_host=psrv_config.artifactory_host,
+            remote_repository=psrv_config.packaging_repository,
         )
 
         psrv.start()
@@ -111,13 +116,13 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
             "login": "admin",
             "password": "admin",
         }
-        r1 = psrv_session.post(f"{psrv.server_url}/api/login", data=payload)
+        r1 = psrv_session.post(f"{psrv_config.server_url}/api/login", data=payload)
         r1.raise_for_status()
         # </editor-fold>
 
         #<editor-fold desc="Hard reset repo">
         if hard_reset_repo:
-            r2 = psrv_session.post(f"{psrv.server_url}/api/repo/reset/repo")
+            r2 = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
             r2.raise_for_status()
         #</editor-fold>
 
@@ -129,7 +134,7 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
                 print("Distribution not found.")
                 exit(1)
 
-        r3 = psrv_session.get(f"{psrv.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
+        r3 = psrv_session.get(f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
         r3.raise_for_status()
         release_info = r3.json()
         # </editor-fold>
