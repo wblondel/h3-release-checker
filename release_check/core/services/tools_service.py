@@ -17,7 +17,7 @@ class ToolsService:
     It fetches the latest version of the tools and downloads it
     if the currently installed version is outdated.
     """
-    psrv_latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-dev-latest.jar"
+    psrv_latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-latest.jar"
     azul_metadata_api_base_url = "https://api.azul.com/metadata/v1"
     azul_zulu_package_metadata_endpoint = "/zulu/packages"
 

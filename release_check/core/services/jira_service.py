@@ -183,8 +183,6 @@ class JiraService:
             starts_with=starts_with,
         )
 
-        click.echo(f"[RELEASES] Found {len(releases)} unreleased releases")
-
         if len(releases) == 0:
             return None
 

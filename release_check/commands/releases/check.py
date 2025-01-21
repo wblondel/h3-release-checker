@@ -1,3 +1,4 @@
+from pprint import pprint
 from time import sleep
 
 import click
@@ -9,6 +10,7 @@ from prettytable import PrettyTable
 from ...core.config import config
 from ...core.services.jira_service import get_jira_service
 from ...core.services.psrv_service import PsrvService
+from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
@@ -19,8 +21,27 @@ from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 @click.option('--stop-psrv/--no-stop-psrv', default=True, help="Stop the PSRV after checks are done.")
 @click.option('--start-psrv/--no-start-psrv', default=True, help="Start the PSRV before doing the checks.")
 @click.option("--hard-reset-repo/--no-hard-reset-repo", default=True, help="Hard reset the repo before doing the checks.")
-def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: bool, hard_reset_repo: bool):
+@click.option("--update-tools/--no-update-tools", default=True, help="Update the tools before doing the checks.")
+@click.option("--resync-tickets/--no-resync-tickets", default=True, help="Resync all tickets before doing the checks.")
+def check(
+        project_key: str,
+        release_prefix: str,
+        release: str,
+        stop_psrv: bool,
+        start_psrv: bool,
+        hard_reset_repo: bool,
+        update_tools: bool,
+        resync_tickets: bool
+):
     """Check release."""
+    #<editor-fold desc="Update the tools">
+    if update_tools:
+        if start_psrv:
+            # If start_psrv is false, then the PSRV is very likely already running.
+            # Updating the PSRV jar while the PSRV is running will cause issues.
+            ToolsService.update_psrv()
+        ToolsService.update_java()
+    #</editor-fold>
 
     #<editor-fold desc="Initialize the Jira service">
     jira = get_jira_service(
@@ -35,7 +56,7 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
     #</editor-fold>
 
     #<editor-fold desc="Get release information from Jira">
-    click.echo(f"\n[PROJECT] {project_key}")
+    click.echo(f"\nJira project: {project_key}")
 
     if not release:
         try:
@@ -61,7 +82,7 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
     release_date = getattr(next_release, 'releaseDate', 'No release date')
     release_status = green + "Released" + reset if next_release.released else red + "Unreleased" + reset
 
-    click.echo(f"[VERSION] Name: {next_release.name} | {release_status} | Release Date: {release_date}")
+    click.echo(f"Name: {next_release.name} | {release_status} | Release Date: {release_date}")
     # </editor-fold>
 
     #<editor-fold desc="Get tickets from Jira">
@@ -70,9 +91,9 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
         release=next_release,
     )
 
-    click.echo(f"[TICKETS] [JIRA] Found {len(issues)} tickets on Jira.")
+    click.echo(f"Found {len(issues)} tickets on Jira.")
     tickets_from_jira_release = [issue.key for issue in issues]
-    click.echo(f"[TICKETS] [JIRA] " + ', '.join(tickets_from_jira_release))
+    click.echo(f"Jira tickets: " + ', '.join(tickets_from_jira_release))
     #</editor-fold>
 
     #<editor-fold desc="Start PSRV">
@@ -112,61 +133,124 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
 
     with requests.Session() as psrv_session:
         # <editor-fold desc="Log into PSRV web interface">
+        click.echo("Logging into PSRV web interface... ", nl=False)
+
         payload = {
             "login": "admin",
             "password": "admin",
         }
         r1 = psrv_session.post(f"{psrv_config.server_url}/api/login", data=payload)
         r1.raise_for_status()
+
+        click.echo("Done!")
         # </editor-fold>
 
         #<editor-fold desc="Hard reset repo">
         if hard_reset_repo:
+            click.echo("Hard resetting repo... ", nl=False)
+
             r2 = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
             r2.raise_for_status()
+
+            click.echo("Done!")
         #</editor-fold>
 
-        #<editor-fold desc="Get release info from PSRV">
+        # <editor-fold desc="Deduct distribution name">
         match release_prefix:
             case "H3":
                 distribution = "HMM"
             case _:
                 print("Distribution not found.")
                 exit(1)
-
-        r3 = psrv_session.get(f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
-        r3.raise_for_status()
-        release_info = r3.json()
         # </editor-fold>
+
+        # <editor-fold desc="Resync all tickets">
+        if resync_tickets:
+            click.echo("Resyncing all tickets... ", nl=False)
+
+            r3 = psrv_session.post(
+                url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}/tickets",
+                json=[]
+            )
+            r3.raise_for_status()
+
+            click.echo("Done!")
+        # </editor-fold>
+
+        #<editor-fold desc="Get release info from PSRV">
+        click.echo("Getting release info from PSRV... ", nl=False)
+
+        r4 = psrv_session.get(f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
+        r4.raise_for_status()
+        release_info = r4.json()
+
+        click.echo("Done!")
+        # </editor-fold>
+
+        #<editor-fold desc="Create dummy CR">
+        click.echo("Creating dummy CR... ", nl=False)
+
+        r5 = psrv_session.post(
+            url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release.name[len(release_prefix) + 1:]}",
+            json={"ticketIds":[],"note":"dummy-cr"}
+        )
+        r5.raise_for_status()
+        dummy_cr = r5.json()
+
+        click.echo("Done!")
+
+        pprint(dummy_cr)
 
     #<editor-fold desc="Stop PSRV">
     if stop_psrv:
-            PsrvService.stop(instance=psrv)
+        click.echo("Stopping the PSRV... ", nl=False)
+        PsrvService.stop(instance=psrv)
+        click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Extract the list of known packages from PSRV release">
+    click.echo("Extracting the list of known packages from PSRV release...", nl=False)
+
     known_packages = [package['packageId'] for package in release_info["packageRules"]]
+
+    click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Extract the list of ticket IDs from PSRV release">
+    click.echo("Extracting the list of ticket IDs from PSRV release...", nl=False)
+
     tickets_from_psrv_release = release_info["ticketIds"]
+
+    click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Extract the change requests from PSRV release">
+    click.echo("Extracting the change requests from PSRV release...", nl=False)
+
     change_requests_psrv = release_info["changeRequests"]
     disabled_change_requests_psrv = [d for d in change_requests_psrv if d['disabled'] == True]
+
+    click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Determine which tickets are only in the Jira release, and which tickets are only in the PSRV release">
+    click.echo("Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release...")
+
     tickets_only_in_psrv_rel = list(set(tickets_from_psrv_release) - set(tickets_from_jira_release))
-    click.echo(f"[TICKETS] [ONLY IN PSRV] {', '.join(tickets_only_in_psrv_rel)}")
+    click.echo(f"Only in PSRV: {', '.join(tickets_only_in_psrv_rel)}")
     tickets_only_in_jira_rel = list(set(tickets_from_jira_release) - set(tickets_from_psrv_release))
-    click.echo(f"[TICKETS] [ONLY IN JIRA] {', '.join(tickets_only_in_jira_rel)}\n")
+    click.echo(f"Only in Jira: {', '.join(tickets_only_in_jira_rel)}\n")
+
+    click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Get from Jira the tickets that are only in the PSRV release">
+    click.echo("Getting from Jira the tickets that are only in the PSRV release...")
+
     for ticket_only_in_psrv_rel in tickets_only_in_psrv_rel:
         issues.append(jira.get_issue(ticket_only_in_psrv_rel))
+
+    click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Show the change requests as a table">
@@ -283,3 +367,9 @@ def check(project_key, release_prefix, release, stop_psrv: bool, start_psrv: boo
     click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
+    # <editor-fold desc="Print status checks summary">
+    if disabled_change_requests_psrv:
+        click.echo("\nThere are pending change requests for this release.")
+
+
+    # </editor-fold>

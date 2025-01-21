@@ -114,7 +114,6 @@ class PsrvService:
                 pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
                 pid_path.unlink(missing_ok=True)
         else:
-            print("Stop instance")
             if instance.process:
                 instance.process.terminate() # SIGTERM
 
