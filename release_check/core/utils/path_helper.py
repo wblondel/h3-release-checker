@@ -12,5 +12,3 @@ def get_java_exec_path() -> Path:
 def get_psrv_jar_path() -> Path:
     return config.filesystem.path / 'bin' / 'psrv' / 'psrv.jar'
 
-def get_psrv_cli_jar_path() -> Path:
-    return config.filesystem.path / 'bin' / 'psrv' / 'psrv-cli.jar'

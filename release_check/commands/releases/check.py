@@ -1,81 +1,15 @@
-import json
-import platform
-from pprint import pprint
 from time import sleep
 
 import click
 import requests
-
 from click import ClickException
 from jira import JIRAError
-from ...core.config import config
-import subprocess
 from prettytable import PrettyTable
+
+from ...core.config import config
 from ...core.services.jira_service import get_jira_service
-import os
-
 from ...core.services.psrv_service import PsrvService
-from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path, get_psrv_cli_jar_path
-
-
-def _configure_psrv_cli_profile():
-    system = platform.system().lower()
-    if system == "windows":
-        java_exec = "java.exe"
-    else:
-        java_exec = "java"
-
-    java_path = config.filesystem.path / 'bin' / 'zulu' / 'bin' / java_exec
-    psrv_cli_path = config.filesystem.path / 'bin' / 'psrv' / 'psrv-cli.jar'
-
-    env = os.environ.copy()
-    horizon_home = config.filesystem.path / 'data' / 'psrv'
-    horizon_home.mkdir(parents=True, exist_ok=True)
-    env['HORIZON_HOME'] = str(horizon_home.resolve())
-
-    r1 = subprocess.run(
-        [
-            java_path,
-            "-jar", psrv_cli_path,
-            "-profile", "H3-Releases-Auto-Follow-Up",
-            "config", "host",
-            "localhost"
-        ],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
-
-    r1.check_returncode()
-
-    r2 = subprocess.run(
-        [
-            java_path,
-            "-jar", psrv_cli_path,
-            "-profile", "H3-Releases-Auto-Follow-Up",
-            "config", "port",
-            "39085"
-        ],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
-
-    r2.check_returncode()
-
-    r3 = subprocess.run(
-        [
-            java_path,
-            "-jar", psrv_cli_path,
-            "-profile", "H3-Releases-Auto-Follow-Up",
-            "login", "admin", "admin"
-        ],
-        capture_output=True,
-        text=True,
-        env=env,
-    )
-
-    r3.check_returncode()
+from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
 @click.command()
