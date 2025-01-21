@@ -8,7 +8,7 @@ import os
 import subprocess
 import requests
 from requests import RequestException
-from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
+
 
 class PsrvService:
     """Service for interacting with PSRV."""

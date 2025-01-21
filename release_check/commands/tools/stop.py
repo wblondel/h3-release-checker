@@ -1,10 +1,6 @@
 import click
-from ...core.services.psrv_service import PsrvService
 
-def _stop_psrv():
-    click.echo(f'Stopping PSRV... ')
-    PsrvService.stop()
-    click.echo("PSRV stopped.")
+from ...core.services.psrv_service import PsrvService
 
 
 @click.command(name='stop')
@@ -15,4 +11,6 @@ def _stop_psrv():
 def stop(name):
     """Stop the PSRV"""
     if "psrv" in name:
-        _stop_psrv()
+        click.echo(f'Stopping PSRV... ')
+        PsrvService.stop()
+        click.echo("PSRV stopped.")

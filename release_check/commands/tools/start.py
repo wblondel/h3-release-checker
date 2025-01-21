@@ -12,19 +12,21 @@ from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 def _start_psrv() -> PsrvService:
     click.echo("Starting the PSRV...")
 
+    psrv_config = config.services.psrv
+
     psrv = PsrvService(
         java_path=get_java_exec_path(),
         psrv_path=get_psrv_jar_path(),
         horizon_home_path=config.filesystem.path / 'data' / 'psrv',
-        server_url="http://127.0.0.1:39085",
-        http_port=39085,
-        agent_port=39086,
-        websocket_port=39087,
-        env="DEV",
-        ssh_private_key='C:\\Users\\wblondel\\.ssh\\id_rsa_gitlab_for_psrv',
-        setup="DEVELOPMENT",
-        artifactory_host="artifactory.hsoftware.com",
-        remote_repository="https://gitlab.hsoftware.com/h3-packaging/hmm-packaging.git"
+        server_url=psrv_config.server_url,
+        http_port=psrv_config.http_port,
+        agent_port=psrv_config.agent_port,
+        websocket_port=psrv_config.websocket_port,
+        env=psrv_config.env,
+        ssh_private_key=psrv_config.ssh_private_key,
+        setup=psrv_config.setup,
+        artifactory_host=psrv_config.artifactory_host,
+        remote_repository=psrv_config.packaging_repository,
     )
 
     psrv.start()
