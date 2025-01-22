@@ -1,5 +1,7 @@
+from binascii import crc_hqx
 from pprint import pprint
 from time import sleep
+from typing import Optional
 
 import click
 import requests
@@ -14,15 +16,32 @@ from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
+def _create_table_from_list_of_dicts(
+        list_of_dicts: list[dict],
+        headers: Optional[list] = None
+) -> PrettyTable:
+    table = PrettyTable()
+
+    if not headers and not list_of_dicts:
+        return table
+
+    table.field_names = headers if headers else list_of_dicts[0].keys()
+
+    for item in list_of_dicts:
+        table.add_row(list(item.values()))
+
+    return table
+
+
 @click.command()
-@click.option('--project-key', '-p', prompt=True, default='ET', help="Project key")
-@click.option('--release-prefix', '-r', prompt=True, default='H3', help="Release prefix")
-@click.option('--release', prompt=True, default='', help="Release to check. If none is provided, the latest will be determined automatically.")
-@click.option('--stop-psrv/--no-stop-psrv', default=True, help="Stop the PSRV after checks are done.")
-@click.option('--start-psrv/--no-start-psrv', default=True, help="Start the PSRV before doing the checks.")
-@click.option("--hard-reset-repo/--no-hard-reset-repo", default=True, help="Hard reset the repo before doing the checks.")
-@click.option("--update-tools/--no-update-tools", default=True, help="Update the tools before doing the checks.")
-@click.option("--resync-tickets/--no-resync-tickets", default=True, help="Resync all tickets before doing the checks.")
+@click.option('--project-key', '-p', prompt=True, show_default=True, default='ET', help="Project key")
+@click.option('--release-prefix', '-r', prompt=True, show_default=True, default='H3', help="Release prefix")
+@click.option('--release', help="Release to check. If none is provided, the latest will be determined automatically.")
+@click.option('--stop-psrv/--no-stop-psrv', show_default=True, default=True, help="Stop the PSRV after checks are done.")
+@click.option('--start-psrv/--no-start-psrv', show_default=True, default=True, help="Start the PSRV before doing the checks.")
+@click.option("--hard-reset-repo/--no-hard-reset-repo", show_default=True, default=True, help="Hard reset the repo before doing the checks.")
+@click.option("--update-tools/--no-update-tools", show_default=True, default=True, help="Update the tools before doing the checks.")
+@click.option("--resync-tickets/--no-resync-tickets", show_default=True, default=True, help="Resync all tickets before doing the checks.")
 def check(
         project_key: str,
         release_prefix: str,
@@ -56,7 +75,7 @@ def check(
     #</editor-fold>
 
     #<editor-fold desc="Get release information from Jira">
-    click.echo(f"\nJira project: {project_key}")
+    click.echo(f"Jira project: {project_key}")
 
     if not release:
         try:
@@ -75,25 +94,25 @@ def check(
         if next_release is None:
             raise ClickException(f"Release {release} not found.")
 
-    red = "\033[0;31;40m"  # RED
-    green = "\033[0;32;40m"  # GREEN
-    reset = "\033[0m"  # Reset
+    t_red = "\033[0;31;40m"  # RED
+    t_green = "\033[0;32;40m"  # GREEN
+    t_reset = "\033[0m"  # Reset
 
-    release_date = getattr(next_release, 'releaseDate', 'No release date')
-    release_status = green + "Released" + reset if next_release.released else red + "Unreleased" + reset
-
-    click.echo(f"Name: {next_release.name} | {release_status} | Release Date: {release_date}")
+    next_release_date = getattr(next_release, 'releaseDate', 'No release date')
+    next_release_status = t_green + "Released" + t_reset if next_release.released else t_red + "Unreleased" + t_reset
+    next_release_name_no_prefix = next_release.name[len(release_prefix) + 1:]
+    click.echo(f"Name: {next_release.name} | {next_release_status} | Release Date: {next_release_date}")
     # </editor-fold>
 
     #<editor-fold desc="Get tickets from Jira">
-    issues = jira.get_issues_in_release(
+    jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
         release=next_release,
     )
 
-    click.echo(f"Found {len(issues)} tickets on Jira.")
-    tickets_from_jira_release = [issue.key for issue in issues]
-    click.echo(f"Jira tickets: " + ', '.join(tickets_from_jira_release))
+    click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
+    jira_release_tickets_ids = [issue.key for issue in jira_release_tickets]
+    #click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
     #</editor-fold>
 
     #<editor-fold desc="Start PSRV">
@@ -124,33 +143,47 @@ def check(
         click.echo("Waiting for PSRV good health status...")
         while True:
             if psrv.is_healthy():
+                click.echo("PSRV is up! Waiting for another 5 seconds...")
+                sleep(5)
                 break
             else:
                 click.echo("PSRV is down. Waiting for 5 seconds...")
                 sleep(5)
-        click.echo("PSRV health is good!")
     #</editor-fold>
 
+    # <editor-fold desc="Requests to PSRV">
     with requests.Session() as psrv_session:
         # <editor-fold desc="Log into PSRV web interface">
         click.echo("Logging into PSRV web interface... ", nl=False)
 
-        payload = {
-            "login": "admin",
-            "password": "admin",
-        }
-        r1 = psrv_session.post(f"{psrv_config.server_url}/api/login", data=payload)
-        r1.raise_for_status()
+        r_login_psrv = psrv_session.post(
+            url=f"{psrv_config.server_url}/api/login",
+            data={
+                "login": "admin",
+                "password": "admin",
+            }
+        )
+        r_login_psrv.raise_for_status()
 
         click.echo("Done!")
         # </editor-fold>
+
+        #<editor-fold desc="Pull changes from repo">
+        if hard_reset_repo:
+            click.echo("Pulling changes from repo... ", nl=False)
+
+            r_pull_changes_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/pull/repo")
+            r_pull_changes_psrv.raise_for_status()
+
+            click.echo("Done!")
+        #</editor-fold>
 
         #<editor-fold desc="Hard reset repo">
         if hard_reset_repo:
             click.echo("Hard resetting repo... ", nl=False)
 
-            r2 = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
-            r2.raise_for_status()
+            r_reset_report_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
+            r_reset_report_psrv.raise_for_status()
 
             click.echo("Done!")
         #</editor-fold>
@@ -164,15 +197,15 @@ def check(
                 exit(1)
         # </editor-fold>
 
-        # <editor-fold desc="Resync all tickets">
+        # <editor-fold desc="Sync all tickets">
         if resync_tickets:
-            click.echo("Resyncing all tickets... ", nl=False)
+            click.echo("Syncing all tickets, this may take a few minutes... ", nl=False)
 
-            r3 = psrv_session.post(
-                url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}/tickets",
+            r_resync_tickets_psrv = psrv_session.post(
+                url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release_name_no_prefix}/tickets",
                 json=[]
             )
-            r3.raise_for_status()
+            r_resync_tickets_psrv.raise_for_status()
 
             click.echo("Done!")
         # </editor-fold>
@@ -180,9 +213,11 @@ def check(
         #<editor-fold desc="Get release info from PSRV">
         click.echo("Getting release info from PSRV... ", nl=False)
 
-        r4 = psrv_session.get(f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release.name[len(release_prefix) + 1:]}")
-        r4.raise_for_status()
-        release_info = r4.json()
+        r_get_release_psrv = psrv_session.get(
+            url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release_name_no_prefix}"
+        )
+        r_get_release_psrv.raise_for_status()
+        psrv_release_info = r_get_release_psrv.json()
 
         click.echo("Done!")
         # </editor-fold>
@@ -190,16 +225,70 @@ def check(
         #<editor-fold desc="Create dummy CR">
         click.echo("Creating dummy CR... ", nl=False)
 
-        r5 = psrv_session.post(
-            url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release.name[len(release_prefix) + 1:]}",
-            json={"ticketIds":[],"note":"dummy-cr"}
+        r_create_dummy_cr_psrv = psrv_session.post(
+            url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release_name_no_prefix}",
+            json={
+                "ticketIds":[],
+                "note":"dummy-cr"
+            }
         )
-        r5.raise_for_status()
-        dummy_cr = r5.json()
+        r_create_dummy_cr_psrv.raise_for_status()
+        dummy_cr = r_create_dummy_cr_psrv.json()
 
         click.echo("Done!")
+        #</editor-fold>
 
-        pprint(dummy_cr)
+        #<editor-fold desc="Get repo information">
+        click.echo("Getting repo information... ", nl=False)
+
+        r_get_repo_psrv = psrv_session.get(f"{psrv_config.server_url}/api/repository")
+        r_get_repo_psrv.raise_for_status()
+        psrv_repo = r_get_repo_psrv.json()
+
+        click.echo("Done!")
+        #</editor-fold>
+
+        #<editor-fold desc="Find outdated packages in dummy CR">
+        click.echo("Finding outdated packages in dummy CR... ", nl=False)
+        dummy_cr_package_rules: list = dummy_cr["packageRules"]
+        psrv_repo_packages: list = psrv_repo["packages"]
+
+        outdated_packages = []
+
+        repo_lookup = {
+            pkg['id']: {
+                'latestVersion': pkg['latestVersion'],
+                'versions': pkg['versions']
+            } for pkg in psrv_repo_packages
+        }
+
+        for rule in dummy_cr_package_rules:
+            package_id = rule['packageId']
+
+            if package_id in repo_lookup and rule['version'] != repo_lookup[package_id]['latestVersion']:
+                versions = repo_lookup[package_id]['versions']
+                penultimate = versions[1] if len(versions) > 1 else None
+
+                outdated_packages.append({
+                    "packageId": package_id,
+                    "version": rule['version'],
+                    "latestVersion": repo_lookup[package_id]['latestVersion'],
+                    "penultimateVersion":  penultimate,
+                })
+
+        click.echo(" Done!")
+        # </editor-fold>
+
+        #<editor-fold desc="Delete dummy CR">
+        if dummy_cr:
+            click.echo("Deleting dummy CR...", nl=False)
+
+            r_delete_dummy_cr = psrv_session.delete(f"{psrv_config.server_url}{dummy_cr["url"]}")
+            r_delete_dummy_cr.raise_for_status()
+
+            click.echo(" Done!")
+        #</editor-fold>
+    # </editor-fold>
 
     #<editor-fold desc="Stop PSRV">
     if stop_psrv:
@@ -209,70 +298,75 @@ def check(
     # </editor-fold>
 
     #<editor-fold desc="Extract the list of known packages from PSRV release">
-    click.echo("Extracting the list of known packages from PSRV release...", nl=False)
+    click.echo("Extracting the list of known packages from PSRV release... ", nl=False)
 
-    known_packages = [package['packageId'] for package in release_info["packageRules"]]
+    known_packages = [package['packageId'] for package in psrv_release_info["packageRules"]]
 
     click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Extract the list of ticket IDs from PSRV release">
-    click.echo("Extracting the list of ticket IDs from PSRV release...", nl=False)
-
-    tickets_from_psrv_release = release_info["ticketIds"]
-
+    click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=False)
+    tickets_from_psrv_release = psrv_release_info["ticketIds"]
     click.echo("Done!")
+
+    click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")
     # </editor-fold>
 
     #<editor-fold desc="Extract the change requests from PSRV release">
-    click.echo("Extracting the change requests from PSRV release...", nl=False)
+    click.echo("Extracting the change requests from PSRV release... ", nl=False)
 
-    change_requests_psrv = release_info["changeRequests"]
-    disabled_change_requests_psrv = [d for d in change_requests_psrv if d['disabled'] == True]
+    psrv_crs = psrv_release_info["changeRequests"]
+    psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr['disabled'] == True]
+    psrv_disabled_crs_list = [
+        {
+            "ID": psrv_disabled_cr['id'],
+            "Author": psrv_disabled_cr['author'],
+            "Disabled": psrv_disabled_cr['disabled'],
+            "Disabled reason": psrv_disabled_cr['disableReason'],
+            "Ticket IDs": psrv_disabled_cr['ticketIds']
+        }
+        for psrv_disabled_cr in psrv_disabled_crs
+    ]
 
     click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Determine which tickets are only in the Jira release, and which tickets are only in the PSRV release">
-    click.echo("Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release...")
+    click.echo("Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release... ", nl=False)
 
-    tickets_only_in_psrv_rel = list(set(tickets_from_psrv_release) - set(tickets_from_jira_release))
-    click.echo(f"Only in PSRV: {', '.join(tickets_only_in_psrv_rel)}")
-    tickets_only_in_jira_rel = list(set(tickets_from_jira_release) - set(tickets_from_psrv_release))
-    click.echo(f"Only in Jira: {', '.join(tickets_only_in_jira_rel)}\n")
+    tickets_only_in_psrv_rel = list(set(tickets_from_psrv_release) - set(jira_release_tickets_ids))
+    tickets_only_in_jira_rel = list(set(jira_release_tickets_ids) - set(tickets_from_psrv_release))
 
     click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Get from Jira the tickets that are only in the PSRV release">
-    click.echo("Getting from Jira the tickets that are only in the PSRV release...")
+    click.echo("Getting from Jira the tickets that are only in the PSRV release... ", nl=False)
 
     for ticket_only_in_psrv_rel in tickets_only_in_psrv_rel:
-        issues.append(jira.get_issue(ticket_only_in_psrv_rel))
+        jira_release_tickets.append(jira.get_issue(ticket_only_in_psrv_rel))
 
     click.echo("Done!")
     # </editor-fold>
 
     #<editor-fold desc="Show the change requests as a table">
-    table_disabled_change_requests = PrettyTable()
-    table_disabled_change_requests.field_names = [
-        "Author",
-        "Disabled",
-        "Disabled reason",
-        "Ticket IDs",
-    ]
+    click.echo()
+    tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
+    tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
+    click.echo(tbl1)
+    # </editor-fold>
 
-    for disabled_change_request in disabled_change_requests_psrv:
-        table_disabled_change_requests.add_row([
-            disabled_change_request['author'],
-            disabled_change_request['disabled'],
-            disabled_change_request['disableReason'],
-            ', '.join(disabled_change_request['ticketIds']) if disabled_change_request['disabled'] else '',
-        ])
-    click.echo(table_disabled_change_requests.get_string())
+    # <editor-fold desc="Show the outdated packages as a table">
+    click.echo()
+    tbl2_headers = ["Package ID", "Version", "Latest Version", "Penultimate Version"]
+    tbl2 = _create_table_from_list_of_dicts(outdated_packages, tbl2_headers)
+    click.echo(tbl2)
     # </editor-fold>
 
     #<editor-fold desc="Show the tickets information as a table">
+    click.echo()
+
     table = PrettyTable()
     table.field_names = [
         "ID",
@@ -288,39 +382,30 @@ def check(
         'FV status (Jira)',
         'FV status (PSRV)',
         "H3 Build",
-        'H3 Package(s) (Jira)',
-        'H3 Package(s) (PSRV)',
-        'H3 Packages status (Jira)',
-        'H3 Packages status (PSRV)',
+        'H3 Pkgs (Jira)',
+        'H3 Pkgs (PSRV)',
+        'H3 Pkgs status (Jira)',
+        'H3 Pkgs status (PSRV)',
         'Is on PSRV?',
         'Is on Jira?',
         'Is in both?',
         'Has CR?',
     ]
 
-    for issue in issues:
-        # Track not yet done tickets
-        # Ready for delivery = 10113
-        # Delivered = 10114
-        # Officially released = 10701
-        if issue.fields.status.id not in ["10113", "10114", "10701"]:
-            status = f"{issue.fields.status.name} {red}#{reset}"
-        else:
-            status = f"{issue.fields.status.name} {green}#{reset}"
-
+    for issue in jira_release_tickets:
         is_in_psrv = (issue.key in tickets_from_psrv_release)
-        is_in_jira = (issue.key in tickets_from_jira_release)
+        is_in_jira = (issue.key in jira_release_tickets_ids)
         is_in_both = (is_in_psrv and is_in_jira)
 
         tmp = []
-        for d in disabled_change_requests_psrv:
+        for d in psrv_disabled_crs:
             for tId in d['ticketIds']:
                 tmp.append(tId)
 
         has_cr = (issue.key in tmp)
 
-        fix_version_psrv = next((item["fixVersion"] for item in release_info["tickets"] if item["id"] == issue.key), None)
-        h3_packages_psrv = next((item["packages"] for item in release_info["tickets"] if item["id"] == issue.key), None)
+        fix_version_psrv = next((item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
+        h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
 
         if not h3_packages_psrv:
             h3_packages_status_psrv = False
@@ -343,19 +428,19 @@ def check(
         table.add_row([
             issue.key,
             #textwrap.shorten(issue.fields.summary, width=35),
-            issue.fields.assignee.displayName.split(' ')[-1],
-            issue.fields.reporter.displayName.split(' ')[-1],
-            status,
-            issue.fields.customfield_10800.displayName.split(' ')[-1] if issue.fields.customfield_10800 else '',
-            issue.fields.customfield_10306.displayName.split(' ')[-1] if issue.fields.customfield_10306 else '',
-            issue.fields.customfield_10903.displayName.split(' ')[-1] if issue.fields.customfield_10903 else '',
-            ', '.join([v.name for v in issue.fields.fixVersions]),
-            ', '.join(fix_version_psrv) if isinstance(fix_version_psrv, list) else '',
+            issue.fields.assignee.displayName,
+            issue.fields.reporter.displayName,
+            issue.fields.status,
+            issue.fields.customfield_10800.displayName if issue.fields.customfield_10800 else None,
+            issue.fields.customfield_10306.displayName if issue.fields.customfield_10306 else None,
+            issue.fields.customfield_10903.displayName if issue.fields.customfield_10903 else None,
+            [v.name for v in issue.fields.fixVersions] if issue.fields.fixVersions else None,
+            fix_version_psrv if fix_version_psrv else None,
             len(issue.fields.fixVersions) == 1 and (issue.fields.fixVersions[0].name == next_release.name),
             (len(fix_version_psrv) == 1 and fix_version_psrv[0] == next_release.name) if isinstance(fix_version_psrv, list) else False,
-            issue.fields.customfield_11439 if issue.fields.customfield_11439 else '',
-            ', '.join(issue.fields.customfield_11303) if issue.fields.customfield_11303 else '',
-            ', '.join(h3_packages_psrv) if isinstance(h3_packages_psrv, list) else '',
+            issue.fields.customfield_11439 if issue.fields.customfield_11439 else None,
+            issue.fields.customfield_11303 if issue.fields.customfield_11303 else None,
+            h3_packages_psrv if h3_packages_psrv else None,
             h3_packages_status_jira,
             h3_packages_status_psrv,
             is_in_psrv,
@@ -364,12 +449,37 @@ def check(
             has_cr,
         ])
 
+    table.none_format = ""
+    table.custom_format = {
+        # Ready for delivery = 10113
+        # Delivered = 10114
+        # Officially released = 10701
+        "Status": lambda f, v: f"{v.name} (OK)" if v.id in ["10113", "10114", "10701"] else f"{v.name} (KO)",
+        "Fix versions (Jira)": lambda f, v: ', '.join(v) if v else '',
+        "Fix versions (PSRV)": lambda f, v: ', '.join(v) if v else '',
+        "H3 Pkgs (Jira)": lambda f, v: ', '.join(v) if v else '',
+        "H3 Pkgs (PSRV)": lambda f, v: ', '.join(v) if v else '',
+        "H3 Pkgs status (Jira)": lambda f, v: 'Y' if v else 'N',
+        "H3 Pkgs status (PSRV)": lambda f, v: 'Y' if v else 'N',
+        "Is on PSRV?": lambda f, v: 'Y' if v else 'N',
+        "Is on Jira?": lambda f, v: 'Y' if v else 'N',
+        "Is in both?": lambda f, v: 'Y' if v else 'N',
+        "Has CR?": lambda f, v: 'Y' if v else 'N',
+    }
+
     click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
     # <editor-fold desc="Print status checks summary">
-    if disabled_change_requests_psrv:
-        click.echo("\nThere are pending change requests for this release.")
+    click.echo()
 
+    if psrv_disabled_crs:
+        click.echo("/!\\ There are pending change requests.")
+    if outdated_packages:
+        click.echo("/!\\ There are outdated packages in the dummy CR.")
+    if tickets_only_in_psrv_rel:
+        click.echo(f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
+    if tickets_only_in_jira_rel:
+        click.echo(f"/!\\ Some tickets are in the Jira release but not in the PSRV release: {', '.join(tickets_only_in_jira_rel)}")
 
     # </editor-fold>
