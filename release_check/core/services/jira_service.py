@@ -209,6 +209,29 @@ class JiraService:
 
         return issues
 
+    def get_image_url_for_project(
+            self,
+            project_key: str,
+    ):
+        project = self.client.project(project_key)
+        avatar_urls = project.avatarUrls
+
+        if not avatar_urls:
+            return None
+
+        return getattr(avatar_urls, "48x48")
+
+    def get_image_data_for_project(
+            self,
+            project_key: str,
+    ):
+        url = self.get_image_url_for_project(project_key)
+
+        if url is None:
+            return None
+
+        return self.client._session.get(url).content
+
 @lru_cache()
 def get_jira_service(
         server_url: str,
