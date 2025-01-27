@@ -9,7 +9,7 @@ import requests
 from tqdm import tqdm
 
 from ...core.config import config
-
+import stat
 
 class ToolsService:
     """
@@ -65,14 +65,14 @@ class ToolsService:
             if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
                 raise ValueError("Expected a single folder in the zip file")
 
-            jdk_folder = extracted_contents[0]
+            jdk_folder: Path = extracted_contents[0]
 
             print(f"Moving content to {target_folder}...")
             for item in jdk_folder.iterdir():
                 destination = target_folder / item.name
 
-                if destination.exists():
-                    if destination.is_dir():
+                if destination.exists(follow_symlinks=False):
+                    if destination.is_dir(follow_symlinks=False):
                         shutil.rmtree(destination)
                     else:
                         os.remove(destination)
@@ -195,21 +195,77 @@ class ToolsService:
         Args:
             zip_path: Path to the ZIP file
             extract_path: Directory to extract to
+
+        Raises:
+            ValueError: If a symlink in the archive points outside the extraction directory
         """
+        extract_path = extract_path.resolve()
         extract_path.mkdir(parents=True, exist_ok=True)
 
+        def is_symlink(zip_info: zipfile.ZipInfo) -> bool:
+            """Check if a ZipInfo object represents a symlink."""
+            return (zip_info.external_attr >> 16) & stat.S_IFLNK == stat.S_IFLNK
+
+        def validate_symlink_target(symlink_path: Path, target: str) -> bool:
+            """
+            Validate if a symlink target stays within the extraction directory.
+
+            Args:
+                symlink_path: Path where the symlink will be created
+                target: The target path the symlink points to
+
+            Returns:
+                bool: True if the target is safe, False if it points outside extraction directory
+            """
+            # Get the directory containing the symlink
+            symlink_dir = symlink_path.parent
+            # Resolve the target path relative to the symlink's location
+            target_path = (symlink_dir / target).resolve()
+            # Check if the resolved path is still within the extract directory
+            return str(target_path).startswith(str(extract_path))
+
         with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+            # First validate all symlinks
+            for file in zip_ref.filelist:
+                if is_symlink(file):
+                    target = zip_ref.read(file).decode()
+                    symlink_path = extract_path / file.filename
+                    if not validate_symlink_target(symlink_path, target):
+                        raise ValueError(
+                            f"Symlink {file.filename} with target {target} would point outside extraction directory"
+                        )
+
+            # If we get here, all symlinks are safe
             total_size = sum(file.file_size for file in zip_ref.filelist)
 
             with tqdm(
                     total=total_size,
                     unit='B',
                     unit_scale=True,
-                    desc=f"Extracting {os.path.basename(zip_path)}"
+                    desc=f"Extracting {zip_path.name}"
             ) as pbar:
                 # Extract each file while updating the progress bar
                 for file in zip_ref.filelist:
-                    zip_ref.extract(file, extract_path)
+                    if is_symlink(file):
+                        target = zip_ref.read(file).decode()
+                        link_path = extract_path / file.filename
+                        # Ensure parent directory exists
+                        link_path.parent.mkdir(parents=True, exist_ok=True)
+                        # Remove existing file/link if it exists
+                        if link_path.exists() or link_path.is_symlink():
+                            link_path.unlink()
+                        # Create the symlink
+                        os.symlink(target, link_path)
+                    else:
+                        zip_ref.extract(file, extract_path)
+
+                        # Get file permissions from external_attr
+                        perms = (file.external_attr >> 16) & 0o777
+
+                        if perms:
+                            extracted_path = extract_path / file.filename
+                            os.chmod(extracted_path, perms)
+
                     pbar.update(file.file_size)
 
     @staticmethod

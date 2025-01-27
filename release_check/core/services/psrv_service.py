@@ -50,10 +50,13 @@ class PsrvService:
         self.horizon_home_path.mkdir(parents=True, exist_ok=True)
         env['HORIZON_HOME'] = str(self.horizon_home_path.resolve())
 
+        java_path_resolved = self.java_path.resolve()
+        psrv_path_resolved = self.psrv_path.resolve()
+
         command = [
-            self.java_path.resolve(),
+            java_path_resolved,
             '-DredirectOutput=false',
-            '-jar', self.psrv_path.resolve(),
+            '-jar', psrv_path_resolved,
             # '-shallowClone', 'true', default is true
             '-serverUrl', self.server_url,
             '-httpPort', str(self.http_port),
@@ -72,7 +75,7 @@ class PsrvService:
             stderr=subprocess.PIPE,
             stdin=subprocess.PIPE,
             start_new_session=True,
-            creationflags=subprocess.DETACHED_PROCESS,
+            #creationflags=subprocess.DETACHED_PROCESS,
             env=env,
         )
 
