@@ -8,13 +8,12 @@
       <env name="PYTHONUNBUFFERED" value="1" />
     </envs>
     <option name="SDK_HOME" value="" />
-    <option name="SDK_NAME" value="Python 3.13 virtualenv at C:\Users\wblondel\AppData\Local\pypoetry\Cache\virtualenvs\release-check-iqoSdCBp-py3.13" />
     <option name="WORKING_DIRECTORY" value="" />
-    <option name="IS_MODULE_SDK" value="false" />
+    <option name="IS_MODULE_SDK" value="true" />
     <option name="ADD_CONTENT_ROOTS" value="true" />
     <option name="ADD_SOURCE_ROOTS" value="true" />
     <EXTENSION ID="PythonCoverageRunConfigurationExtension" runner="coverage.py" />
-    <option name="SCRIPT_NAME" value="$USER_HOME$/AppData/Local/pypoetry/Cache/virtualenvs/release-check-iqoSdCBp-py3.13/Scripts/release-check" />
+    <option name="SCRIPT_NAME" value="$PyInterpreterDirectory$/release-check" />
     <option name="PARAMETERS" value="releases check -p ET -r H3" />
     <option name="SHOW_COMMAND_LINE" value="false" />
     <option name="EMULATE_TERMINAL" value="false" />
