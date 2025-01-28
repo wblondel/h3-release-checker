@@ -493,14 +493,21 @@ def check(
     data_uri = f'data:image/png;base64,{base64_data}'
 
     # <editor-fold desc="Send message on Teams channel">
-    tickets_only_in_jira_rel_formatted = [
-        f"[{ticket}]({urljoin(config.services.jira.base_url, f"explore/{ticket}")})"
+    tickets_only_in_jira_rel_f = [
+        f"[{ticket}]({urljoin(config.services.jira.base_url, f"browse/{ticket}")})"
         for ticket in tickets_only_in_jira_rel
     ]
 
-    tickets_only_in_psrv_rel_formatted = [
-        f"[{ticket}]({urljoin(config.services.jira.base_url, f"explore/{ticket}")})"
+    tickets_only_in_psrv_rel_f = [
+        f"[{ticket}]({urljoin(config.services.jira.base_url, f"browse/{ticket}")})"
         for ticket in tickets_only_in_psrv_rel
+    ]
+
+    unready_tickets_f = [
+        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")})"
+        for t
+        in tickets_summary
+        if t[3].id not in ["10113", "10114", "10701"]
     ]
 
     adaptive_card_data = {
@@ -513,20 +520,29 @@ def check(
         "release": {
             "name": next_release.name,
             "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d"),
+            "url": urljoin(config.services.jira.base_url, "/projects/ET/versions/26940/tab/release-report-all-issues"),
         },
         "viewUrl": "https://adaptivecards.io",
         "properties": [
             {
                 "title": "Tickets missing in PSRV",
-                "value": f"{', '.join(tickets_only_in_jira_rel_formatted)}"
+                "value": f"{'❌' + ', '.join(tickets_only_in_jira_rel_f) if tickets_only_in_jira_rel_f else '✅ None'}",
             },
             {
                 "title": "Tickets missing in Jira",
-                "value": f"{', '.join(tickets_only_in_psrv_rel_formatted)}"
+                "value": f"{'❌' + ', '.join(tickets_only_in_psrv_rel_f) if tickets_only_in_psrv_rel_f else '✅ None'}"
             },
             {
                 "title": "Disabled change requests",
-                "value": f"{', '.join([cr['Author'] for cr in psrv_disabled_crs_list])}"
+                "value": f"{'❌ ' + ', '.join([cr['Author'] for cr in psrv_disabled_crs_list]) if psrv_disabled_crs_list else '✅ None'}"
+            },
+            {
+                "title": "Outdated packages",
+                "value": f"{'❌' + ', '.join([f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})" for p in outdated_packages]) if outdated_packages else '✅ None'}"
+            },
+            {
+                "title": "Unready tickets",
+                "value": f"{'❌' + ', '.join(unready_tickets_f) if unready_tickets_f else '✅ None'}"
             }
         ],
         "mention": {
@@ -591,6 +607,13 @@ def check(
                         {
                             "type": "FactSet",
                             "facts": adaptive_card_data["properties"]
+                        }
+                    ],
+                    "actions": [
+                        {
+                            "type": "Action.OpenUrl",
+                            "title": "View Jira release",
+                            "url": adaptive_card_data["release"]["url"],
                         }
                     ],
                     "msteams": {
