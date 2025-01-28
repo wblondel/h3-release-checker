@@ -9,6 +9,7 @@ from click import ClickException
 from jira import JIRAError
 from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
+import json
 
 from ...core.config import config
 from ...core.services.jira_service import get_jira_service
@@ -302,6 +303,7 @@ def check(
     click.echo("Extracting the list of known packages from PSRV release... ", nl=False)
 
     known_packages = [package['packageId'] for package in psrv_release_info["packageRules"]]
+    known_packages.extend(["ALL"])
 
     click.echo("Done!")
     # </editor-fold>
@@ -371,7 +373,6 @@ def check(
     table = PrettyTable()
     table.field_names = [
         "ID",
-        #"Title",
         "Assignee",
         "Reporter",
         "Status",
@@ -385,12 +386,14 @@ def check(
         "H3 Build",
         'H3 Pkgs (Jira)',
         'H3 Pkgs (PSRV)',
+        'H3 Invalid Pkgs (PSRV)',
         'H3 Pkgs status (Jira)',
         'H3 Pkgs status (PSRV)',
         'Is on PSRV?',
         'Is on Jira?',
         'Is in both?',
-        'Has CR?',
+        'Has disabled CR?',
+        'Is OK?',
     ]
 
     tickets_summary = []
@@ -400,37 +403,48 @@ def check(
         is_in_jira = (issue.key in jira_release_tickets_ids)
         is_in_both = (is_in_psrv and is_in_jira)
 
-        tmp = []
-        for d in psrv_disabled_crs:
-            for tId in d['ticketIds']:
-                tmp.append(tId)
-
-        has_cr = (issue.key in tmp)
+        has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr['ticketIds'])
 
         fix_version_psrv = next((item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
         h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
 
-        if not h3_packages_psrv:
-            h3_packages_status_psrv = False
+        if is_in_psrv:
+            if not h3_packages_psrv:
+                h3_packages_status_psrv = False
+                h3_invalid_packages_psrv = None
+            else:
+                h3_invalid_packages_psrv = _get_invalid_packages(h3_packages_psrv, known_packages)
+                h3_packages_status_psrv = not h3_invalid_packages_psrv
         else:
-            h3_packages_status_psrv = True
-            for package in h3_packages_psrv:
-                if package not in known_packages and package.replace('-', '_') not in known_packages:
-                    h3_packages_status_psrv = False
-                    break
+            h3_packages_status_psrv = None
+            h3_invalid_packages_psrv = None
 
-        if not issue.fields.customfield_11303:
-            h3_packages_status_jira = False
-        else:
-            h3_packages_status_jira = True
-            for package in issue.fields.customfield_11303:
-                if package not in known_packages and package.replace('-', '_') not in known_packages:
-                    h3_packages_status_jira = False
-                    break
+        h3_packages_status_jira = (
+                bool(issue.fields.customfield_11303) and
+                not _get_invalid_packages(issue.fields.customfield_11303, known_packages)
+        )
+
+        fix_version_status_jira = (
+                len(issue.fields.fixVersions) == 1 and
+                (issue.fields.fixVersions[0].name == next_release.name)
+        )
+
+        fix_version_status_psrv = (
+                len(fix_version_psrv) == 1 and
+                fix_version_psrv[0] == next_release.name
+        ) if isinstance(fix_version_psrv, list) else None
+
+        is_ok = (
+                is_in_both and
+                not has_disabled_cr and
+                h3_packages_status_psrv and
+                h3_packages_status_jira and
+                fix_version_status_psrv and
+                fix_version_status_jira
+        )
 
         tickets_summary.append([
             issue.key,
-            #textwrap.shorten(issue.fields.summary, width=35),
             issue.fields.assignee.displayName,
             issue.fields.reporter.displayName,
             issue.fields.status,
@@ -439,52 +453,82 @@ def check(
             issue.fields.customfield_10903.displayName if issue.fields.customfield_10903 else None,
             [v.name for v in issue.fields.fixVersions] if issue.fields.fixVersions else None,
             fix_version_psrv if fix_version_psrv else None,
-            len(issue.fields.fixVersions) == 1 and (issue.fields.fixVersions[0].name == next_release.name),
-            (len(fix_version_psrv) == 1 and fix_version_psrv[0] == next_release.name) if isinstance(fix_version_psrv, list) else False,
+            fix_version_status_jira,
+            fix_version_status_psrv,
             issue.fields.customfield_11439 if issue.fields.customfield_11439 else None,
             issue.fields.customfield_11303 if issue.fields.customfield_11303 else None,
             h3_packages_psrv if h3_packages_psrv else None,
+            h3_invalid_packages_psrv,
             h3_packages_status_jira,
             h3_packages_status_psrv,
             is_in_psrv,
             is_in_jira,
             is_in_both,
-            has_cr,
+            has_disabled_cr,
+            is_ok,
         ])
 
     table.add_rows(tickets_summary)
     table.none_format = ""
+
+    def format_optional_boolean(f, v):
+        return 'Y' if v is True else 'N' if v is False else 'N/A'
+
+    def format_boolean(f, v):
+        return 'Y' if v else 'N'
+
+    def format_list(f, v):
+        return ', '.join(v) if v else ''
+
     table.custom_format = {
-        # Ready for delivery = 10113
-        # Delivered = 10114
-        # Officially released = 10701
-        "Status": lambda f, v: f"{v.name} (OK)" if v.id in ["10113", "10114", "10701"] else f"{v.name} (KO)",
-        "Fix versions (Jira)": lambda f, v: ', '.join(v) if v else '',
-        "Fix versions (PSRV)": lambda f, v: ', '.join(v) if v else '',
-        "H3 Pkgs (Jira)": lambda f, v: ', '.join(v) if v else '',
-        "H3 Pkgs (PSRV)": lambda f, v: ', '.join(v) if v else '',
-        "H3 Pkgs status (Jira)": lambda f, v: 'Y' if v else 'N',
-        "H3 Pkgs status (PSRV)": lambda f, v: 'Y' if v else 'N',
-        "Is on PSRV?": lambda f, v: 'Y' if v else 'N',
-        "Is on Jira?": lambda f, v: 'Y' if v else 'N',
-        "Is in both?": lambda f, v: 'Y' if v else 'N',
-        "Has CR?": lambda f, v: 'Y' if v else 'N',
+        "Status": lambda f, v: f"{v.name} (OK)" if v.statusCategory.key == 'done' else f"{v.name} (KO)",
+        "Fix versions (Jira)": format_list,
+        "Fix versions (PSRV)": format_list,
+        "FV status (Jira)": format_optional_boolean,
+        "FV status (PSRV)": format_optional_boolean,
+        "H3 Pkgs (Jira)": format_list,
+        "H3 Pkgs (PSRV)": format_list,
+        "H3 Invalid Pkgs (PSRV)": format_list,
+        "H3 Pkgs status (Jira)": format_optional_boolean,
+        "H3 Pkgs status (PSRV)": format_optional_boolean,
+        "Is on PSRV?": format_boolean,
+        "Is on Jira?": format_boolean,
+        "Is in both?": format_boolean,
+        "Has disabled CR?": format_boolean,
+        "Is OK?": format_boolean,
     }
 
     click.echo(table.get_string(sortby="ID"))
+
     # </editor-fold>
 
     # <editor-fold desc="Print status checks summary">
     click.echo()
 
-    if psrv_disabled_crs_list:
-        click.echo("/!\\ There are pending change requests.")
-    if outdated_packages:
-        click.echo("/!\\ There are outdated packages in the dummy CR.")
-    if tickets_only_in_psrv_rel:
-        click.echo(f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
+    unready_tickets = [
+        t.key
+        for t in jira_release_tickets
+        if t.fields.status.statusCategory.key != 'done' # can be 'done', 'indeterminate', 'new'
+    ]
+
+    tickets_with_invalid_pkgs = [
+        t[0]
+        for t in tickets_summary
+        if t[17] is True and t[14]
+    ]
+
     if tickets_only_in_jira_rel:
         click.echo(f"/!\\ Some tickets are in the Jira release but not in the PSRV release: {', '.join(tickets_only_in_jira_rel)}")
+    if tickets_only_in_psrv_rel:
+        click.echo(f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
+    if psrv_disabled_crs_list:
+        click.echo("/!\\ There are disabled change requests.")
+    if outdated_packages:
+        click.echo("/!\\ There are outdated packages in the dummy CR.")
+    if tickets_with_invalid_pkgs:
+        click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
+    if unready_tickets:
+        click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
 
     # </editor-fold>
 
@@ -494,25 +538,40 @@ def check(
 
     # <editor-fold desc="Send message on Teams channel">
     tickets_only_in_jira_rel_f = [
-        f"[{ticket}]({urljoin(config.services.jira.base_url, f"browse/{ticket}")})"
-        for ticket in tickets_only_in_jira_rel
+        f"[{t}]({urljoin(config.services.jira.base_url, f"browse/{t}")})"
+        for t in tickets_only_in_jira_rel
     ]
 
     tickets_only_in_psrv_rel_f = [
-        f"[{ticket}]({urljoin(config.services.jira.base_url, f"browse/{ticket}")})"
-        for ticket in tickets_only_in_psrv_rel
+        f"[{t}]({urljoin(config.services.jira.base_url, f"browse/{t}")})"
+        for t in tickets_only_in_psrv_rel
     ]
 
     unready_tickets_f = [
-        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")})"
-        for t
-        in tickets_summary
-        if t[3].id not in ["10113", "10114", "10701"]
+        f"[{t}]({urljoin(config.services.jira.base_url, f"browse/{t}")})"
+        for t in unready_tickets
+    ]
+
+    outdated_packages_f = [
+        f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})"
+        for p in outdated_packages
+    ]
+
+    invalid_fix_versions_jira_f = [
+        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")}"
+        for t in tickets_summary
+        if t[9] is False
+    ]
+
+    invalid_fix_versions_psrv_f = [
+        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")}"
+        for t in tickets_summary
+        if t[10] is False and t[17] is True
     ]
 
     adaptive_card_data = {
         "title": f"Release Report {next_release.name}",
-        "description": f"Release report generated by <at>William BLONDEL</at> at {datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}.",
+        "description": f"Release report generated by <at>William BLONDEL</at> at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}.",
         "project": {
             "name": "ET",
             "avatar":data_uri,
@@ -526,23 +585,39 @@ def check(
         "properties": [
             {
                 "title": "Tickets missing in PSRV",
-                "value": f"{'❌' + ', '.join(tickets_only_in_jira_rel_f) if tickets_only_in_jira_rel_f else '✅ None'}",
+                #"value": f"{'❌' + ', '.join(tickets_only_in_jira_rel_f) if tickets_only_in_jira_rel_f else '✅ None'}",
+                "value": f"{len(tickets_only_in_jira_rel_f)}",
             },
             {
                 "title": "Tickets missing in Jira",
-                "value": f"{'❌' + ', '.join(tickets_only_in_psrv_rel_f) if tickets_only_in_psrv_rel_f else '✅ None'}"
+                #"value": f"{'❌' + ', '.join(tickets_only_in_psrv_rel_f) if tickets_only_in_psrv_rel_f else '✅ None'}",
+                "value": f"{len(tickets_only_in_psrv_rel_f)}",
+            },
+            {
+                "title": "Invalid Fix Versions (PSRV)",
+                "value": f"{len(invalid_fix_versions_psrv_f)}",
+            },
+            {
+                "title": "Invalid Fix Versions (Jira)",
+                "value": f"{len(invalid_fix_versions_jira_f)}",
             },
             {
                 "title": "Disabled change requests",
-                "value": f"{'❌ ' + ', '.join([cr['Author'] for cr in psrv_disabled_crs_list]) if psrv_disabled_crs_list else '✅ None'}"
+                #"value": f"{'❌ ' + ', '.join([cr['Author'] for cr in psrv_disabled_crs_list]) if psrv_disabled_crs_list else '✅ None'}",
+                "value": f"{len(psrv_disabled_crs_list)}",
             },
             {
                 "title": "Outdated packages",
-                "value": f"{'❌' + ', '.join([f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})" for p in outdated_packages]) if outdated_packages else '✅ None'}"
+                "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else '✅ None'}"
+            },
+            {
+                "title": "Invalid H3 packages",
+                "value": f"{len(tickets_with_invalid_pkgs)}",
             },
             {
                 "title": "Unready tickets",
-                "value": f"{'❌' + ', '.join(unready_tickets_f) if unready_tickets_f else '✅ None'}"
+                #"value": f"{'❌' + ', '.join(unready_tickets_f) if unready_tickets_f else '✅ None'}",
+                "value": f"{len(unready_tickets_f)}",
             }
         ],
         "mention": {
@@ -607,6 +682,123 @@ def check(
                         {
                             "type": "FactSet",
                             "facts": adaptive_card_data["properties"]
+                        },
+                        {
+                            "type": "Table",
+                            "columns": [
+                                {
+                                    "width": 1
+                                },
+                                {
+                                    "width": 1
+                                },
+                                {
+                                    "width": 1
+                                },
+                                {
+                                    "width": 1
+                                }
+                            ],
+                            "rows": [
+                                {
+                                    "type": "TableRow",
+                                    "cells": [
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "User",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "Missing PSRV",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "Missing Jira",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "Unready",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                    ]
+                                },
+                                {
+                                    "type": "TableRow",
+                                    "cells": [
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "User 1",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "ET-1, ET-2",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "ET-3, ET-4",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        },
+                                        {
+                                            "type": "TableCell",
+                                            "items": [
+                                                {
+                                                    "type": "TextBlock",
+                                                    "text": "ET-5, ET-6",
+                                                    "wrap": "true"
+                                                }
+                                            ],
+                                            "style": "accent"
+                                        }
+                                    ]
+                                },
+                            ]
                         }
                     ],
                     "actions": [
@@ -663,3 +855,15 @@ def check(
     click.echo(r.text)
 
     # </editor-fold>
+
+def _get_invalid_packages(ticket_packages, release_package_rules):
+    if not release_package_rules:
+        return ticket_packages
+
+    invalid_packages = []
+
+    for ticket_package in ticket_packages:
+        if ticket_package not in release_package_rules and ticket_package.replace('-', '_') not in release_package_rules:
+            invalid_packages.append(ticket_package)
+
+    return invalid_packages
