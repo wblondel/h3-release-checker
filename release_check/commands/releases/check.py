@@ -18,6 +18,7 @@ from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 from urllib.parse import urljoin
 
+
 def _create_table_from_list_of_dicts(
         list_of_dicts: list[dict],
         headers: Optional[list] = None
@@ -39,11 +40,16 @@ def _create_table_from_list_of_dicts(
 @click.option('--project-key', '-p', prompt=True, show_default=True, default='ET', help="Project key")
 @click.option('--release-prefix', '-r', prompt=True, show_default=True, default='H3', help="Release prefix")
 @click.option('--release', help="Release to check. If none is provided, the latest will be determined automatically.")
-@click.option('--stop-psrv/--no-stop-psrv', show_default=True, default=True, help="Stop the PSRV after checks are done.")
-@click.option('--start-psrv/--no-start-psrv', show_default=True, default=True, help="Start the PSRV before doing the checks.")
-@click.option("--hard-reset-repo/--no-hard-reset-repo", show_default=True, default=True, help="Hard reset the repo before doing the checks.")
-@click.option("--update-tools/--no-update-tools", show_default=True, default=True, help="Update the tools before doing the checks.")
-@click.option("--resync-tickets/--no-resync-tickets", show_default=True, default=True, help="Resync all tickets before doing the checks.")
+@click.option('--stop-psrv/--no-stop-psrv', show_default=True, default=True,
+              help="Stop the PSRV after checks are done.")
+@click.option('--start-psrv/--no-start-psrv', show_default=True, default=True,
+              help="Start the PSRV before doing the checks.")
+@click.option("--hard-reset-repo/--no-hard-reset-repo", show_default=True, default=True,
+              help="Hard reset the repo before doing the checks.")
+@click.option("--update-tools/--no-update-tools", show_default=True, default=True,
+              help="Update the tools before doing the checks.")
+@click.option("--resync-tickets/--no-resync-tickets", show_default=True, default=True,
+              help="Resync all tickets before doing the checks.")
 def check(
         project_key: str,
         release_prefix: str,
@@ -55,28 +61,28 @@ def check(
         resync_tickets: bool
 ):
     """Check release."""
-    #<editor-fold desc="Update the tools">
+    # <editor-fold desc="Update the tools">
     if update_tools:
         if start_psrv:
             # If start_psrv is false, then the PSRV is very likely already running.
             # Updating the PSRV jar while the PSRV is running will cause issues.
             ToolsService.update_psrv()
         ToolsService.update_java()
-    #</editor-fold>
+    # </editor-fold>
 
-    #<editor-fold desc="Initialize the Jira service">
+    # <editor-fold desc="Initialize the Jira service">
     jira = get_jira_service(
         server_url=config.services.jira.base_url,
         username=config.services.jira.email,
         password=config.services.jira.api_key,
     )
-    #</editor-fold>
+    # </editor-fold>
 
-    #<editor-fold desc="Get PSRV config">
+    # <editor-fold desc="Get PSRV config">
     psrv_config = config.services.psrv
-    #</editor-fold>
+    # </editor-fold>
 
-    #<editor-fold desc="Get release information from Jira">
+    # <editor-fold desc="Get release information from Jira">
     click.echo(f"Jira project: {project_key}")
 
     if not release:
@@ -106,7 +112,7 @@ def check(
     click.echo(f"Name: {next_release.name} | {next_release_status} | Release Date: {next_release_date}")
     # </editor-fold>
 
-    #<editor-fold desc="Get tickets from Jira">
+    # <editor-fold desc="Get tickets from Jira">
     jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
         release=next_release,
@@ -114,10 +120,10 @@ def check(
 
     click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
     jira_release_tickets_ids = [issue.key for issue in jira_release_tickets]
-    #click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
-    #</editor-fold>
+    # click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
+    # </editor-fold>
 
-    #<editor-fold desc="Start PSRV">
+    # <editor-fold desc="Start PSRV">
     psrv = None
 
     if start_psrv:
@@ -151,7 +157,7 @@ def check(
             else:
                 click.echo("PSRV is down. Waiting for 5 seconds...")
                 sleep(5)
-    #</editor-fold>
+    # </editor-fold>
 
     # <editor-fold desc="Requests to PSRV">
     with requests.Session() as psrv_session:
@@ -170,25 +176,25 @@ def check(
         click.echo("Done!")
         # </editor-fold>
 
-        #<editor-fold desc="Pull changes from repo">
+        # <editor-fold desc="Hard reset local repo">
         if hard_reset_repo:
-            click.echo("Pulling changes from repo... ", nl=False)
-
-            r_pull_changes_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/pull/repo")
-            r_pull_changes_psrv.raise_for_status()
-
-            click.echo("Done!")
-        #</editor-fold>
-
-        #<editor-fold desc="Hard reset repo">
-        if hard_reset_repo:
-            click.echo("Hard resetting repo... ", nl=False)
+            click.echo("Hard resetting local repo... ", nl=False)
 
             r_reset_report_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
             r_reset_report_psrv.raise_for_status()
 
             click.echo("Done!")
-        #</editor-fold>
+        # </editor-fold>
+
+        # <editor-fold desc="Pull changes from origin">
+        if hard_reset_repo:
+            click.echo("Pulling changes from origin... ", nl=False)
+
+            r_pull_changes_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/pull/repo")
+            r_pull_changes_psrv.raise_for_status()
+
+            click.echo("Done!")
+        # </editor-fold>
 
         # <editor-fold desc="Deduct distribution name">
         match release_prefix:
@@ -212,7 +218,7 @@ def check(
             click.echo("Done!")
         # </editor-fold>
 
-        #<editor-fold desc="Get release info from PSRV">
+        # <editor-fold desc="Get release info from PSRV">
         click.echo("Getting release info from PSRV... ", nl=False)
 
         r_get_release_psrv = psrv_session.get(
@@ -224,23 +230,23 @@ def check(
         click.echo("Done!")
         # </editor-fold>
 
-        #<editor-fold desc="Create dummy CR">
+        # <editor-fold desc="Create dummy CR">
         click.echo("Creating dummy CR... ", nl=False)
 
         r_create_dummy_cr_psrv = psrv_session.post(
             url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release_name_no_prefix}",
             json={
-                "ticketIds":[],
-                "note":"dummy-cr"
+                "ticketIds": [],
+                "note": "dummy-cr"
             }
         )
         r_create_dummy_cr_psrv.raise_for_status()
         dummy_cr = r_create_dummy_cr_psrv.json()
 
         click.echo("Done!")
-        #</editor-fold>
+        # </editor-fold>
 
-        #<editor-fold desc="Get repo information">
+        # <editor-fold desc="Get repo information">
         click.echo("Getting repo information... ", nl=False)
 
         r_get_repo_psrv = psrv_session.get(f"{psrv_config.server_url}/api/repository")
@@ -248,9 +254,9 @@ def check(
         psrv_repo = r_get_repo_psrv.json()
 
         click.echo("Done!")
-        #</editor-fold>
+        # </editor-fold>
 
-        #<editor-fold desc="Find outdated packages in dummy CR">
+        # <editor-fold desc="Find outdated packages in dummy CR">
         click.echo("Finding outdated packages in dummy CR... ", nl=False)
         dummy_cr_package_rules: list = dummy_cr["packageRules"]
         psrv_repo_packages: list = psrv_repo["packages"]
@@ -275,13 +281,13 @@ def check(
                     "packageId": package_id,
                     "version": rule['version'],
                     "latestVersion": repo_lookup[package_id]['latestVersion'],
-                    "penultimateVersion":  penultimate,
+                    "penultimateVersion": penultimate,
                 })
 
         click.echo(" Done!")
         # </editor-fold>
 
-        #<editor-fold desc="Delete dummy CR">
+        # <editor-fold desc="Delete dummy CR">
         if dummy_cr:
             click.echo("Deleting dummy CR...", nl=False)
 
@@ -289,17 +295,17 @@ def check(
             r_delete_dummy_cr.raise_for_status()
 
             click.echo(" Done!")
-        #</editor-fold>
+        # </editor-fold>
     # </editor-fold>
 
-    #<editor-fold desc="Stop PSRV">
+    # <editor-fold desc="Stop PSRV">
     if stop_psrv:
         click.echo("Stopping the PSRV... ", nl=False)
         PsrvService.stop(instance=psrv)
         click.echo("Done!")
     # </editor-fold>
 
-    #<editor-fold desc="Extract the list of known packages from PSRV release">
+    # <editor-fold desc="Extract the list of known packages from PSRV release">
     click.echo("Extracting the list of known packages from PSRV release... ", nl=False)
 
     known_packages = [package['packageId'] for package in psrv_release_info["packageRules"]]
@@ -308,7 +314,7 @@ def check(
     click.echo("Done!")
     # </editor-fold>
 
-    #<editor-fold desc="Extract the list of ticket IDs from PSRV release">
+    # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
     click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=False)
     tickets_from_psrv_release = psrv_release_info["ticketIds"]
     click.echo("Done!")
@@ -316,7 +322,7 @@ def check(
     click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")
     # </editor-fold>
 
-    #<editor-fold desc="Extract the change requests from PSRV release">
+    # <editor-fold desc="Extract the change requests from PSRV release">
     click.echo("Extracting the change requests from PSRV release... ", nl=False)
 
     psrv_crs = psrv_release_info["changeRequests"]
@@ -335,8 +341,10 @@ def check(
     click.echo("Done!")
     # </editor-fold>
 
-    #<editor-fold desc="Determine which tickets are only in the Jira release, and which tickets are only in the PSRV release">
-    click.echo("Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release... ", nl=False)
+    # <editor-fold desc="Determine which tickets are only in the Jira release, and which tickets are only in the PSRV release">
+    click.echo(
+        "Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release... ",
+        nl=False)
 
     tickets_only_in_psrv_rel = list(set(tickets_from_psrv_release) - set(jira_release_tickets_ids))
     tickets_only_in_jira_rel = list(set(jira_release_tickets_ids) - set(tickets_from_psrv_release))
@@ -344,7 +352,7 @@ def check(
     click.echo("Done!")
     # </editor-fold>
 
-    #<editor-fold desc="Get from Jira the tickets that are only in the PSRV release">
+    # <editor-fold desc="Get from Jira the tickets that are only in the PSRV release">
     click.echo("Getting from Jira the tickets that are only in the PSRV release... ", nl=False)
 
     for ticket_only_in_psrv_rel in tickets_only_in_psrv_rel:
@@ -353,7 +361,7 @@ def check(
     click.echo("Done!")
     # </editor-fold>
 
-    #<editor-fold desc="Show the change requests as a table">
+    # <editor-fold desc="Show the change requests as a table">
     click.echo()
     tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
     tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
@@ -367,7 +375,7 @@ def check(
     click.echo(tbl2)
     # </editor-fold>
 
-    #<editor-fold desc="Show the tickets information as a table">
+    # <editor-fold desc="Show the tickets information as a table">
     click.echo()
 
     table = PrettyTable()
@@ -405,8 +413,10 @@ def check(
 
         has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr['ticketIds'])
 
-        fix_version_psrv = next((item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
-        h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
+        fix_version_psrv = next(
+            (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
+        h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                                None)
 
         if is_in_psrv:
             if not h3_packages_psrv:
@@ -445,7 +455,7 @@ def check(
 
         tickets_summary.append([
             issue.key,
-            issue.fields.assignee.displayName,
+            issue.fields.assignee,
             issue.fields.reporter.displayName,
             issue.fields.status,
             issue.fields.customfield_10800.displayName if issue.fields.customfield_10800 else None,
@@ -481,6 +491,7 @@ def check(
         return ', '.join(v) if v else ''
 
     table.custom_format = {
+        "Assignee": lambda f, v: f"{v.displayName}",
         "Status": lambda f, v: f"{v.name} (OK)" if v.statusCategory.key == 'done' else f"{v.name} (KO)",
         "Fix versions (Jira)": format_list,
         "Fix versions (PSRV)": format_list,
@@ -508,7 +519,7 @@ def check(
     unready_tickets = [
         t.key
         for t in jira_release_tickets
-        if t.fields.status.statusCategory.key != 'done' # can be 'done', 'indeterminate', 'new'
+        if t.fields.status.statusCategory.key != 'done'  # can be 'done', 'indeterminate', 'new'
     ]
 
     tickets_with_invalid_pkgs = [
@@ -518,9 +529,11 @@ def check(
     ]
 
     if tickets_only_in_jira_rel:
-        click.echo(f"/!\\ Some tickets are in the Jira release but not in the PSRV release: {', '.join(tickets_only_in_jira_rel)}")
+        click.echo(
+            f"/!\\ Some tickets are in the Jira release but not in the PSRV release: {', '.join(tickets_only_in_jira_rel)}")
     if tickets_only_in_psrv_rel:
-        click.echo(f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
+        click.echo(
+            f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
     if psrv_disabled_crs_list:
         click.echo("/!\\ There are disabled change requests.")
     if outdated_packages:
@@ -557,66 +570,70 @@ def check(
         for p in outdated_packages
     ]
 
+    invalid_fix_versions_jira = [
+        t[0] for t in tickets_summary if t[9] is False
+    ]
+
+    invalid_fix_versions_psrv = [
+        t[0] for t in tickets_summary if t[10] is False and t[17] is True
+    ]
+
     invalid_fix_versions_jira_f = [
-        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")}"
-        for t in tickets_summary
-        if t[9] is False
+        f"[{t}]({urljoin(config.services.jira.base_url, f"browse/{t}")}"
+        for t in invalid_fix_versions_jira
     ]
 
     invalid_fix_versions_psrv_f = [
-        f"[{t[0]}]({urljoin(config.services.jira.base_url, f"browse/{t[0]}")}"
-        for t in tickets_summary
-        if t[10] is False and t[17] is True
+        f"[{t}]({urljoin(config.services.jira.base_url, f"browse/{t}")}"
+        for t in invalid_fix_versions_psrv
     ]
 
-    adaptive_card_data = {
+    card_data = {
         "title": f"Release Report {next_release.name}",
         "description": f"Release report generated by <at>William BLONDEL</at> at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}.",
         "project": {
             "name": "ET",
-            "avatar":data_uri,
+            "avatar": data_uri,
         },
         "release": {
             "name": next_release.name,
-            "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d"),
+            "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d") if hasattr(next_release,
+                                                                                                      "startDate") else None,
             "url": urljoin(config.services.jira.base_url, "/projects/ET/versions/26940/tab/release-report-all-issues"),
         },
         "viewUrl": "https://adaptivecards.io",
         "properties": [
             {
                 "title": "Tickets missing in PSRV",
-                #"value": f"{'❌' + ', '.join(tickets_only_in_jira_rel_f) if tickets_only_in_jira_rel_f else '✅ None'}",
                 "value": f"{len(tickets_only_in_jira_rel_f)}",
             },
             {
                 "title": "Tickets missing in Jira",
-                #"value": f"{'❌' + ', '.join(tickets_only_in_psrv_rel_f) if tickets_only_in_psrv_rel_f else '✅ None'}",
                 "value": f"{len(tickets_only_in_psrv_rel_f)}",
             },
             {
-                "title": "Invalid Fix Versions (PSRV)",
+                "title": "Invalid FV (PSRV)",
                 "value": f"{len(invalid_fix_versions_psrv_f)}",
             },
             {
-                "title": "Invalid Fix Versions (Jira)",
+                "title": "Invalid FV (Jira)",
                 "value": f"{len(invalid_fix_versions_jira_f)}",
             },
             {
-                "title": "Disabled change requests",
-                #"value": f"{'❌ ' + ', '.join([cr['Author'] for cr in psrv_disabled_crs_list]) if psrv_disabled_crs_list else '✅ None'}",
+                "title": "Disabled CRs",
+                # "value": f"{'❌ ' + ', '.join([cr['Author'] for cr in psrv_disabled_crs_list]) if psrv_disabled_crs_list else '✅ None'}",
                 "value": f"{len(psrv_disabled_crs_list)}",
             },
             {
-                "title": "Outdated packages",
+                "title": "Outdated pkgs",
                 "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else '✅ None'}"
             },
             {
-                "title": "Invalid H3 packages",
+                "title": "Invalid H3 pkgs",
                 "value": f"{len(tickets_with_invalid_pkgs)}",
             },
             {
                 "title": "Unready tickets",
-                #"value": f"{'❌' + ', '.join(unready_tickets_f) if unready_tickets_f else '✅ None'}",
                 "value": f"{len(unready_tickets_f)}",
             }
         ],
@@ -626,10 +643,191 @@ def check(
         }
     }
 
+    tickets_by_assignee = {}
+    for ticket in tickets_summary:
+        ticket_id = ticket[0]
+        assignee = ticket[1]
+        has_disabled_cr = ticket[20]
+
+        if assignee not in tickets_by_assignee:
+            tickets_by_assignee[assignee] = {}
+
+        # si ticket_id est dans liste de tickets à problèmes...
+        if ticket_id in tickets_only_in_jira_rel:
+            if "missing_psrv" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["missing_psrv"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["missing_psrv"].append(ticket_id)
+
+        if ticket_id in tickets_only_in_psrv_rel:
+            if "missing_jira" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["missing_jira"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["missing_jira"].append(ticket_id)
+
+        if ticket_id in invalid_fix_versions_jira or ticket_id in invalid_fix_versions_psrv:
+            if "invalid_fix_versions" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["invalid_fix_versions"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["invalid_fix_versions"].append(ticket_id)
+
+        if has_disabled_cr:
+            if "disabled_change_requests" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["disabled_change_requests"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["disabled_change_requests"].append(ticket_id)
+
+        if ticket_id in tickets_with_invalid_pkgs:
+            if "invalid_h3_packages" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["invalid_h3_packages"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["invalid_h3_packages"].append(ticket_id)
+
+        if ticket_id in unready_tickets:
+            if "unready" not in tickets_by_assignee[assignee]:
+                tickets_by_assignee[assignee]["unready"] = [ticket_id]
+            else:
+                tickets_by_assignee[assignee]["unready"].append(ticket_id)
+
+    pass
+
+    tickets_by_user = [
+        {
+            "username": "User 1",
+            "missing_psrv": ["ET-1", "ET-2", "ET-3", "ET-4"],
+            "missing_jira": ["ET-5", "ET-6", "ET-7", "ET-8"],
+            "invalid_fix_versions": ["ET-9", "ET-10", "ET-11", "ET-12"],
+            "disabled_change_requests": ["ET-13"],
+            "invalid_h3_packages": ["ET-5"],
+            "unready": ["ET-9", "ET-10", "ET-11", "ET-12"],
+        },
+        {
+            "username": "User 2",
+            "missing_psrv": ["ET-1", "ET-2", "ET-3", "ET-4"],
+            "missing_jira": ["ET-5", "ET-6", "ET-7", "ET-8"],
+            "invalid_fix_versions": ["ET-9", "ET-10", "ET-11", "ET-12"],
+            "disabled_change_requests": ["ET-13"],
+            "invalid_h3_packages": ["ET-5"],
+            "unready": ["ET-9", "ET-10", "ET-11", "ET-12"],
+        },
+        {
+            "username": "User 3",
+            "missing_psrv": [],
+            "missing_jira": ["ET-5", "ET-6", "ET-7", "ET-8"],
+            "invalid_fix_versions": ["ET-9", "ET-10", "ET-11", "ET-12"],
+            "disabled_change_requests": ["ET-13"],
+            "invalid_h3_packages": ["ET-5"],
+            "unready": ["ET-9", "ET-10", "ET-11", "ET-12"],
+        },
+    ]
+
+    tickets_by_user_headers = ["User", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs", "Invalid H3 Pkgs", "Unready"]
+    tickets_by_user_rows = [{
+        "type": "TableRow",
+        "cells": [
+            {
+                "type": "TableCell",
+                "items": [
+                    {
+                        "type": "TextBlock",
+                        "text": t,
+                        "wrap": "true"
+                    }
+                ],
+                "style": "accent"
+            } for t in tickets_by_user_headers
+        ]
+    }]
+
+    for user in tickets_by_user:
+        row = {
+            "type": "TableRow",
+            "cells": [
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": user["username"],
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["missing_psrv"]) if user["missing_psrv"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["missing_jira"]) if user["missing_jira"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["invalid_fix_versions"]) if user["invalid_fix_versions"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["disabled_change_requests"]) if user["disabled_change_requests"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["invalid_h3_packages"]) if user["invalid_h3_packages"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                },
+                {
+                    "type": "TableCell",
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": ", ".join(user["unready"]) if user["unready"] else "",
+                            "wrap": "true"
+                        }
+                    ],
+                    "style": "accent"
+                }
+            ]
+        }
+        tickets_by_user_rows.append(row)
+
     teams_message = {
         "type": "message",
-        #"summary": adaptive_card_data["title"],
-        #"subject": adaptive_card_data["title"],
+        # "summary": card_data["title"],
+        # "subject": card_data["title"],
         "attachments": [
             {
                 "contentType": "application/vnd.microsoft.card.adaptive",
@@ -646,8 +844,8 @@ def check(
                                         {
                                             "type": "Image",
                                             "style": "Person",
-                                            "url": f"{adaptive_card_data['project']['avatar']}",
-                                            "altText": f"{adaptive_card_data['project']['name']} - {adaptive_card_data['release']['name']}",
+                                            "url": f"{card_data['project']['avatar']}",
+                                            "altText": f"{card_data['project']['name']} - {card_data['release']['name']}",
                                             "size": "Small"
                                         }
                                     ],
@@ -659,13 +857,14 @@ def check(
                                         {
                                             "type": "TextBlock",
                                             "weight": "Bolder",
-                                            "text": f"{adaptive_card_data['project']['name']} - {adaptive_card_data['release']['name']}",
+                                            "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
                                             "wrap": "true"
                                         },
                                         {
                                             "type": "TextBlock",
                                             "spacing": "None",
-                                            "text": f"Created {adaptive_card_data['release']['startDateUtc']:%Y/%m/%d}",
+                                            "text": f"Created {card_data['release']['startDateUtc']:%Y/%m/%d}"
+                                            if card_data["release"]["startDateUtc"] else "No start date",
                                             "isSubtle": "true",
                                             "wrap": "true"
                                         }
@@ -676,136 +875,28 @@ def check(
                         },
                         {
                             "type": "TextBlock",
-                            "text": f"{adaptive_card_data['description']}",
+                            "text": f"{card_data['description']}",
                             "wrap": "true"
                         },
                         {
                             "type": "FactSet",
-                            "facts": adaptive_card_data["properties"]
+                            "facts": card_data["properties"]
                         },
                         {
                             "type": "Table",
                             "columns": [
                                 {
                                     "width": 1
-                                },
-                                {
-                                    "width": 1
-                                },
-                                {
-                                    "width": 1
-                                },
-                                {
-                                    "width": 1
-                                }
+                                } for _ in tickets_by_user_headers
                             ],
-                            "rows": [
-                                {
-                                    "type": "TableRow",
-                                    "cells": [
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "User",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "Missing PSRV",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "Missing Jira",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "Unready",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                    ]
-                                },
-                                {
-                                    "type": "TableRow",
-                                    "cells": [
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "User 1",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "ET-1, ET-2",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "ET-3, ET-4",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        },
-                                        {
-                                            "type": "TableCell",
-                                            "items": [
-                                                {
-                                                    "type": "TextBlock",
-                                                    "text": "ET-5, ET-6",
-                                                    "wrap": "true"
-                                                }
-                                            ],
-                                            "style": "accent"
-                                        }
-                                    ]
-                                },
-                            ]
+                            "rows": tickets_by_user_rows
                         }
                     ],
                     "actions": [
                         {
                             "type": "Action.OpenUrl",
                             "title": "View Jira release",
-                            "url": adaptive_card_data["release"]["url"],
+                            "url": card_data["release"]["url"],
                         }
                     ],
                     "msteams": {
@@ -813,10 +904,10 @@ def check(
                         "entities": [
                             {
                                 "type": "mention",
-                                "text": f"<at>{adaptive_card_data['mention']['name']}</at>",
+                                "text": f"<at>{card_data['mention']['name']}</at>",
                                 "mentioned": {
-                                    "id": adaptive_card_data['mention']['email'],
-                                    "name": adaptive_card_data['mention']['name']
+                                    "id": card_data['mention']['email'],
+                                    "name": card_data['mention']['name']
                                 }
                             }
                         ]
@@ -856,6 +947,7 @@ def check(
 
     # </editor-fold>
 
+
 def _get_invalid_packages(ticket_packages, release_package_rules):
     if not release_package_rules:
         return ticket_packages
@@ -863,7 +955,8 @@ def _get_invalid_packages(ticket_packages, release_package_rules):
     invalid_packages = []
 
     for ticket_package in ticket_packages:
-        if ticket_package not in release_package_rules and ticket_package.replace('-', '_') not in release_package_rules:
+        if ticket_package not in release_package_rules and ticket_package.replace('-',
+                                                                                  '_') not in release_package_rules:
             invalid_packages.append(ticket_package)
 
     return invalid_packages
