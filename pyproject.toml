@@ -21,6 +21,7 @@ extra-platforms = "^2.0.0"
 requests = "^2.32.3"
 psutil = "^6.1.1"
 beautifulsoup4 = "^4.12.3"
+ms-active-directory = "^1.14.1"
 
 [tool.poetry.group.dev]
 optional = true
