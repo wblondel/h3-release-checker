@@ -20,6 +20,13 @@ services = {
         'email': getenv('JIRA_EMAIL'),
         'api_key': getenv('JIRA_API_KEY'),
     },
+    'ldap': {
+        'host': getenv('LDAP_HOST'),
+        'username': getenv('LDAP_USERNAME'),
+        'password': getenv('LDAP_PASSWORD'),
+        'base_dn': getenv('LDAP_BASE_DN'),
+        'use_ssl': (getenv('LDAP_USE_SSL', 'False').lower() == 'true'),
+    },
     'psrv': {
         'server_url': getenv('PSRV_SERVER_URL'),
         'http_port': getenv('PSRV_HTTP_PORT'),

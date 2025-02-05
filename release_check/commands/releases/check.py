@@ -9,13 +9,14 @@ import click
 import requests
 from click import ClickException
 from jira import JIRAError
+from ldap3.core.exceptions import LDAPException
 from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
 import json
-from ms_active_directory import ADDomain
 
 from ...core.config import config
 from ...core.services.jira_service import get_jira_service
+from ...core.services.ldap_service import LdapService
 from ...core.services.psrv_service import PsrvService
 from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
@@ -681,15 +682,6 @@ def check(
 
     entities = []
 
-    entities.append({
-        "type": "mention",
-        "text": f"<at>William BLONDEL</at>",
-        "mentioned": {
-            "id": "wblondel@horizontrading.io",
-            "name": "William BLONDEL"
-        }
-    })
-
     for assignee, assignee_data in tickets_by_assignee.items():
         if all(not assignee_data[key] for key in assignee_data):
             continue
@@ -697,11 +689,32 @@ def check(
         # TODO: from assignee.emailAddress I need to get the AD User ID, used by Teams
         #   I need to search the AD for users by the mail field, and fetch the userPrincipalName field
         #   I asked Eddy on 2025/02/04 to create a gMSA that I can use to query the AD.
+        #   OU=Peoples,OU=HSOFTWARE,DC=hsoftware,DC=lan
+
+        ldap = LdapService(
+            server_url=config.services.ldap.host,
+            username=config.services.ldap.username,
+            password=config.services.ldap.password,
+            base_dn=config.services.ldap.base_dn,
+            use_ssl=config.services.ldap.use_ssl,
+        )
+
+        upn = None
+        try:
+            search_result = ldap.get_users_by_email(assignee.emailAddress)
+            first_user = search_result[0] if search_result else None
+            if first_user:
+                upn = first_user["userPrincipalName"]
+            else:
+                click.echo("No user was found on the AD.")
+        except LDAPException as e:
+            click.echo("Unable to get UPN from AD.")
+
         entities.append({
             "type": "mention",
             "text": f"<at>{assignee.displayName}</at>",
             "mentioned": {
-                "id": _convert_email_to_upn(assignee.emailAddress),
+                "id": upn or assignee.emailAddress,
                 "name": assignee.displayName
             }
         })
