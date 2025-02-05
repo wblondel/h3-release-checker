@@ -27,6 +27,14 @@ services = {
         'base_dn': getenv('LDAP_BASE_DN'),
         'use_ssl': (getenv('LDAP_USE_SSL', 'False').lower() == 'true'),
     },
+    'teams': {
+        'workflow': {
+            'host': getenv('TEAMS_WORKFLOW_HOST'),
+            'api_version': getenv('TEAMS_WORKFLOW_API_VERSION'),
+            'id': getenv('TEAMS_WORKFLOW_ID'),
+            'signature': getenv('TEAMS_WORKFLOW_SIGNATURE'),
+        }
+    },
     'psrv': {
         'server_url': getenv('PSRV_SERVER_URL'),
         'http_port': getenv('PSRV_HTTP_PORT'),
@@ -37,5 +45,7 @@ services = {
         'setup': getenv('PSRV_SETUP'),
         'artifactory_host': getenv('PSRV_ARTIFACTORY_HOST'),
         'packaging_repository': getenv('PSRV_PACKAGING_REPOSITORY'),
+        'user': getenv('PSRV_USER'),
+        'password': getenv('PSRV_PASSWORD'),
     }
 }

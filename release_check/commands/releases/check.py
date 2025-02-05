@@ -171,8 +171,8 @@ def check(
         r_login_psrv = psrv_session.post(
             url=f"{psrv_config.server_url}/api/login",
             data={
-                "login": "admin",
-                "password": "admin",
+                "login": psrv_config.user,
+                "password": psrv_config.password,
             }
         )
         r_login_psrv.raise_for_status()
@@ -546,19 +546,12 @@ def check(
         click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
     if unready_tickets:
         click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
-
     # </editor-fold>
 
+    # <editor-fold desc="Send message on Teams channel">
     project_image = jira.get_image_data_for_project(project_key)
     base64_data = base64.b64encode(project_image).decode('utf-8')
     data_uri = f'data:image/png;base64,{base64_data}'
-
-    # <editor-fold desc="Send message on Teams channel">
-    tickets_only_in_jira_rel_f = _tickets_list_to_formatted_string(tickets_only_in_jira_rel)
-
-    tickets_only_in_psrv_rel_f = _tickets_list_to_formatted_string(tickets_only_in_psrv_rel)
-
-    unready_tickets_f = _tickets_list_to_formatted_string(unready_tickets)
 
     outdated_packages_f = [
         f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})"
@@ -573,10 +566,6 @@ def check(
         t[0] for t in tickets_summary if t[10] is False and t[17] is True
     ]
 
-    invalid_fix_versions_jira_f = _tickets_list_to_formatted_string(invalid_fix_versions_jira)
-
-    invalid_fix_versions_psrv_f = _tickets_list_to_formatted_string(invalid_fix_versions_psrv)
-
     card_data = {
         "title": f"Release Report {next_release.name}",
         "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}.",
@@ -588,7 +577,10 @@ def check(
             "name": next_release.name,
             "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d") if hasattr(next_release,
                                                                                                       "startDate") else None,
-            "url": urljoin(config.services.jira.base_url, "/projects/ET/versions/26940/tab/release-report-all-issues"),
+            "url": urljoin(
+                config.services.jira.base_url,
+                f"/projects/{project_key}/versions/{next_release.id}/tab/release-report-all-issues"
+            ),
         },
         "viewUrl": "https://adaptivecards.io",
         "properties": [
@@ -645,24 +637,25 @@ def check(
 
         # si ticket_id est dans liste de tickets à problèmes...
         if ticket_id in tickets_only_in_jira_rel:
-                tickets_by_assignee[assignee]["missing_psrv"].append(ticket_id)
+            tickets_by_assignee[assignee]["missing_psrv"].append(ticket_id)
 
         if ticket_id in tickets_only_in_psrv_rel:
-                tickets_by_assignee[assignee]["missing_jira"].append(ticket_id)
+            tickets_by_assignee[assignee]["missing_jira"].append(ticket_id)
 
         if ticket_id in invalid_fix_versions_jira or ticket_id in invalid_fix_versions_psrv:
-                tickets_by_assignee[assignee]["invalid_fix_versions"].append(ticket_id)
+            tickets_by_assignee[assignee]["invalid_fix_versions"].append(ticket_id)
 
         if has_disabled_cr:
-                tickets_by_assignee[assignee]["disabled_change_requests"].append(ticket_id)
+            tickets_by_assignee[assignee]["disabled_change_requests"].append(ticket_id)
 
         if ticket_id in tickets_with_invalid_pkgs:
-                tickets_by_assignee[assignee]["invalid_h3_packages"].append(ticket_id)
+            tickets_by_assignee[assignee]["invalid_h3_packages"].append(ticket_id)
 
         if ticket_id in unready_tickets:
-                tickets_by_assignee[assignee]["unready"].append(ticket_id)
+            tickets_by_assignee[assignee]["unready"].append(ticket_id)
 
-    tickets_by_assignee_headers = ["User", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs", "Invalid H3 Pkgs", "Unready"]
+    tickets_by_assignee_headers = ["User", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs",
+                                   "Invalid H3 Pkgs", "Unready"]
     tickets_by_assignee_rows = [{
         "type": "TableRow",
         "cells": [
@@ -672,7 +665,7 @@ def check(
                     {
                         "type": "TextBlock",
                         "text": t,
-                        "wrap": "true"
+                        "wrap": 1
                     }
                 ],
                 "style": "accent"
@@ -686,10 +679,8 @@ def check(
         if all(not assignee_data[key] for key in assignee_data):
             continue
 
-        # TODO: from assignee.emailAddress I need to get the AD User ID, used by Teams
-        #   I need to search the AD for users by the mail field, and fetch the userPrincipalName field
+        # TODO: use gMSA that will be given by Eddy.
         #   I asked Eddy on 2025/02/04 to create a gMSA that I can use to query the AD.
-        #   OU=Peoples,OU=HSOFTWARE,DC=hsoftware,DC=lan
 
         ldap = LdapService(
             server_url=config.services.ldap.host,
@@ -706,7 +697,7 @@ def check(
             if first_user:
                 upn = first_user["userPrincipalName"]
             else:
-                click.echo("No user was found on the AD.")
+                click.echo(f"No user was found on the AD for email {assignee.emailAddress}.")
         except LDAPException as e:
             click.echo("Unable to get UPN from AD.")
 
@@ -727,7 +718,7 @@ def check(
                     "items": [
                         {
                             "type": "TextBlock",
-                            "text": f"{assignee.displayName}",
+                            "text": assignee.displayName,
                             "wrap": "true"
                         }
                     ],
@@ -802,7 +793,6 @@ def check(
             ]
         }
         tickets_by_assignee_rows.append(row)
-
 
     teams_message = {
         "type": "message",
@@ -879,7 +869,7 @@ def check(
                         "width": "Full",
                         "entities": entities
                     },
-                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                     "version": "1.5",
                 }
             },
@@ -902,57 +892,35 @@ def check(
                     "msteams": {
                         "width": "Full",
                     },
-                    "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+                    "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                     "version": "1.5",
                 }
             },
-            # {
-            #     "contentType": "application/vnd.microsoft.card.adaptive",
-            #     "contentUrl": "null",
-            #     "content": {
-            #         "type": "AdaptiveCard",
-            #         "body": [
-            #             {
-            #                 "type": "TextBlock",
-            #                 "text": ', '.join(e["text"] for e in entities),
-            #                 "wrap": "true"
-            #             },
-            #         ],
-            #         "msteams": {
-            #             "width": "Full",
-            #             "entities": entities
-            #         },
-            #         "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
-            #         "version": "1.5",
-            #     }
-            # }
         ]
     }
 
-    workflow_id = "8cd7acbdbf1543b99fe137f4aa0a7107"
-    api_version = "2016-06-01"
+    with requests.Session() as s:
+        retries = Retry(
+            total=5,
+            backoff_factor=0.1,
+            allowed_methods={'GET', 'POST'},
+            status_forcelist=[408, 429, 500, 502, 503, 504]
+        )
 
-    s = requests.Session()
-    retries = Retry(
-        total=5,
-        backoff_factor=0.1,
-        allowed_methods={'GET', 'POST'},
-        status_forcelist=[408, 429, 500, 502, 503, 504]
-    )
+        s.mount('https://', HTTPAdapter(max_retries=retries))
 
-    s.mount('https://', HTTPAdapter(max_retries=retries))
-    payload = {
-        "api-version": api_version,
-        "sp": "/triggers/manual/run",
-        "sv": "1.0",
-        "sig": "NQ2FOCZ_CtVVSduMGf8ry-ijwXj3ms-7TsTwsZoL_g0",
-    }
+        r = s.post(
+            url=f"{config.services.teams.workflow.host}/workflows/{config.services.teams.workflow.id}/triggers/manual/paths/invoke",
+            json=teams_message,
+            params={
+                "api-version": config.services.teams.workflow.api_version,
+                "sp": "/triggers/manual/run",
+                "sv": "1.0",
+                "sig": config.services.teams.workflow.signature,
+            },
+        )
 
-    r = s.post(
-        url=f"https://prod-189.westeurope.logic.azure.com:443/workflows/{workflow_id}/triggers/manual/paths/invoke",
-        json=teams_message,
-        params=payload,
-    )
+        r.raise_for_status()
 
     # </editor-fold>
 
@@ -970,6 +938,7 @@ def _get_invalid_packages(ticket_packages, release_package_rules):
 
     return invalid_packages
 
+
 def _tickets_list_to_formatted_string(ticket_ids, with_link=False):
     return ", ".join(
         [
@@ -978,6 +947,3 @@ def _tickets_list_to_formatted_string(ticket_ids, with_link=False):
             for ticket_id in ticket_ids
         ]
     ) if ticket_ids else ""
-
-def _convert_email_to_upn(email):
-    return email
