@@ -495,7 +495,7 @@ def check(
         return ', '.join(v) if v else ''
 
     table.custom_format = {
-        "Assignee": lambda f, v: f"{v.displayName}",
+        "Assignee": lambda f, v: f"{v.displayName}" if v else "Unassigned",
         "Status": lambda f, v: f"{v.name} (OK)" if v.statusCategory.key == 'done' else f"{v.name} (KO)",
         "Fix versions (Jira)": format_list,
         "Fix versions (PSRV)": format_list,
@@ -676,6 +676,10 @@ def check(
     entities = []
 
     for assignee, assignee_data in tickets_by_assignee.items():
+        # Assignee is None when the ticket is unassigned
+        if assignee is None:
+            continue
+
         if all(not assignee_data[key] for key in assignee_data):
             continue
 
