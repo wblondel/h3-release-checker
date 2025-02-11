@@ -1,5 +1,4 @@
-
-
+"""File for the `tools start` command."""
 from time import sleep
 
 import click

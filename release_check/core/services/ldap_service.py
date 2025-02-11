@@ -1,12 +1,13 @@
+"""LDAP Service class."""
+from ldap3 import ALL, SUBTREE, Connection, Server
 from ldap3.utils.conv import escape_filter_chars
-from ldap3 import Server, Connection, ALL, SUBTREE
 
 
 class LdapService:
+    """Service for interacting with an Active Directory LDAP server."""
+
     def __init__(self, server_url, username, password, base_dn, use_ssl: bool = True):
-        """
-        Initializes the LdapService with server details and user credentials.
-        """
+        """Initialize the LdapService with server details and user credentials."""
         self.server_url = server_url
         self.username = username
         self.password = password
@@ -14,7 +15,7 @@ class LdapService:
         self.use_ssl = use_ssl
 
     def get_users_by_email(self, email_to_search):
-        """Performs a search on the Active Directory for the given email address.
+        """Perform a search on the Active Directory for the given email address.
 
         Args:
             email_to_search (str): The email address to search for in the LDAP directory.

@@ -1,10 +1,10 @@
+"""File for the `releases check` command."""
+import base64
 import datetime
-import gzip
-import zlib
 from time import sleep
 from typing import Optional
+from urllib.parse import urljoin
 
-import base64
 import click
 import requests
 from click import ClickException
@@ -12,7 +12,6 @@ from jira import JIRAError
 from ldap3.core.exceptions import LDAPException
 from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
-import json
 
 from ...core.config import config
 from ...core.services.jira_service import get_jira_service
@@ -20,7 +19,6 @@ from ...core.services.ldap_service import LdapService
 from ...core.services.psrv_service import PsrvService
 from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
-from urllib.parse import urljoin
 
 
 def _create_table_from_list_of_dicts(
@@ -96,7 +94,7 @@ def check(
                 starts_with=release_prefix,
             )
         except JIRAError as e:
-            raise ClickException(e.text)
+            raise ClickException(e.text) from e
     else:
         next_release = jira.client.get_project_version_by_name(
             project=project_key,
@@ -330,7 +328,7 @@ def check(
     click.echo("Extracting the change requests from PSRV release... ", nl=False)
 
     psrv_crs = psrv_release_info["changeRequests"]
-    psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr['disabled'] == True]
+    psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr['disabled'] is True]
     psrv_disabled_crs_list = [
         {
             "ID": psrv_disabled_cr['id'],
@@ -345,7 +343,7 @@ def check(
     click.echo("Done!")
     # </editor-fold>
 
-    # <editor-fold desc="Determine which tickets are only in the Jira release, and which tickets are only in the PSRV release">
+    # <editor-fold desc="Determine which tickets are only in the Jira rel, and which tickets are only in the PSRV rel">
     click.echo(
         "Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release... ",
         nl=False)
@@ -534,10 +532,10 @@ def check(
 
     if tickets_only_in_jira_rel:
         click.echo(
-            f"/!\\ Some tickets are in the Jira release but not in the PSRV release: {', '.join(tickets_only_in_jira_rel)}")
+            f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
     if tickets_only_in_psrv_rel:
         click.echo(
-            f"/!\\ Some tickets are in the PSRV release but not in the Jira release: {', '.join(tickets_only_in_psrv_rel)}")
+            f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
     if psrv_disabled_crs_list:
         click.echo("/!\\ There are disabled change requests.")
     if outdated_packages:
@@ -575,8 +573,8 @@ def check(
         },
         "release": {
             "name": next_release.name,
-            "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d") if hasattr(next_release,
-                                                                                                      "startDate") else None,
+            "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d")
+            if hasattr(next_release, "startDate") else None,
             "url": urljoin(
                 config.services.jira.base_url,
                 f"/projects/{project_key}/versions/{next_release.id}/tab/release-report-all-issues"
@@ -702,7 +700,7 @@ def check(
                 upn = first_user["userPrincipalName"]
             else:
                 click.echo(f"No user was found on the AD for email {assignee.emailAddress}.")
-        except LDAPException as e:
+        except LDAPException:
             click.echo("Unable to get UPN from AD.")
 
         entities.append({
@@ -819,7 +817,8 @@ def check(
                                             "type": "Image",
                                             "style": "Person",
                                             "url": f"{card_data['project']['avatar']}",
-                                            "altText": f"{card_data['project']['name']} - {card_data['release']['name']}",
+                                            "altText": f"{card_data['project']['name']} - "
+                                                       f"{card_data['release']['name']}",
                                             "size": "Small"
                                         }
                                     ],

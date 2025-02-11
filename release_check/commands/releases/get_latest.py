@@ -1,3 +1,4 @@
+"""File for the `releases get-latest` command."""
 import click
 from click import ClickException
 from jira import JIRAError
@@ -25,7 +26,7 @@ def get_latest(project_key, release_prefix):
             starts_with=release_prefix,
         )
     except JIRAError as e:
-        raise ClickException(e.text)
+        raise ClickException(e.text) from e
 
     red = "\033[0;31;40m"
     green = "\033[0;32;40m"

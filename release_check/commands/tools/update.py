@@ -1,5 +1,8 @@
+"""File for the `tools update` command."""
 import click
+
 from ...core.services.tools_service import ToolsService
+
 
 @click.command(name="update")
 @click.argument('names',

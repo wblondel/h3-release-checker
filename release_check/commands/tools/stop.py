@@ -1,3 +1,4 @@
+"""File for the `tools stop` command."""
 import click
 
 from ...core.services.psrv_service import PsrvService
@@ -11,6 +12,6 @@ from ...core.services.psrv_service import PsrvService
 def stop(name):
     """Stop the given tool."""
     if "psrv" in name:
-        click.echo(f'Stopping PSRV... ')
+        click.echo('Stopping PSRV... ')
         PsrvService.stop()
-        click.echo("PSRV stopped.")
+        click.echo('PSRV stopped.')

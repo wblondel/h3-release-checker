@@ -1,13 +1,16 @@
-import psutil
-from boltons.typeutils import classproperty
-from psutil import NoSuchProcess
-
-from ...core.config import config
-from pathlib import Path
+"""PSRV Service Class."""
 import os
 import subprocess
+from pathlib import Path
+from typing import Optional
+
+import psutil
 import requests
+from boltons.typeutils import classproperty
+from psutil import NoSuchProcess
 from requests import RequestException
+
+from ...core.config import config
 
 
 class PsrvService:
@@ -45,7 +48,6 @@ class PsrvService:
 
     def start(self):
         """Start the PSRV."""
-
         env = os.environ.copy()
         self.horizon_home_path.mkdir(parents=True, exist_ok=True)
         env['HORIZON_HOME'] = str(self.horizon_home_path.resolve())
@@ -75,13 +77,26 @@ class PsrvService:
             stderr=subprocess.PIPE,
             stdin=subprocess.PIPE,
             start_new_session=True,
-            #creationflags=subprocess.DETACHED_PROCESS,
+            # creationflags=subprocess.DETACHED_PROCESS,
             env=env,
         )
 
         self.process = process
 
     def is_healthy(self):
+        """Check the health status of the PSRV.
+
+        This method attempts to send a GET request to the configured server URL
+        with a short timeout to determine if the server is reachable and healthy.
+        A server is considered healthy if it responds with an HTTP status code 200
+        within the timeout period.
+        If the request fails for any reason or does not return a status code 200,
+        the server will be considered unhealthy.
+
+        Returns:
+            bool: True if the server responds with HTTP status code 200,
+                  False otherwise.
+        """
         try:
             r = requests.get(self.server_url, timeout=0.2)
 
@@ -91,7 +106,17 @@ class PsrvService:
             return False
 
     @property
-    def pid(self):
+    def pid(self) -> Optional[int]:
+        """Return the process ID of the associated process.
+
+        This property retrieves the PID of the instance's associated process
+        if the process attribute is set.
+        If no process exists, the property returns None.
+
+        Returns:
+            Optional[int]: The process ID of the associated process, or None if
+                            no process is assigned.
+        """
         instance_pid = None
 
         if self.process:
@@ -101,6 +126,16 @@ class PsrvService:
 
     @classmethod
     def stop(cls, instance=None):
+        """Terminate the PSRV process.
+
+        Terminates the PSRV process that corresponds to the specified instance, or terminates
+        the PSRV instance whose PID is in the psrv.pid file if no specific instance is provided.
+
+        Cleans up related resources such as the PID file.
+
+        Args:
+            instance: Instance of the class, or None to stop the class-level process.
+        """
         if instance is None or instance is cls:
             try:
                 f_pid = cls.file_pid
@@ -118,10 +153,20 @@ class PsrvService:
                 pid_path.unlink(missing_ok=True)
         else:
             if instance.process:
-                instance.process.terminate() # SIGTERM
+                instance.process.terminate()  # SIGTERM
 
     @classproperty
-    def file_pid(self):
+    def file_pid(self) -> Optional[int]:
+        """Retrieve the process ID (PID) of the PSRV from a specific file path.
+
+        This property checks if the designated PID file exists.
+        If the file exists, it reads the PID value from it.
+        If the file is not present, it returns None.
+
+        Returns:
+            Optional[int]: The PID of the PSRV if the file exists and contains a valid PID;
+            otherwise, None.
+        """
         pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
 
         file_pid = None
