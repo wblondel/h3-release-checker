@@ -160,3 +160,44 @@ Options:
   -r, --release-prefix TEXT  Release prefix
   --help                     Show this message and exit.
 ```
+
+## Architecture Overview
+This project uses the Click package to create a modular CLI.
+
+```
+release_check/
+├── __main__.py
+├── cli.py
+├── commands/
+│   ├── releases/
+│   │   ├── check.py
+│   │   └── get_latest.py
+│   └── tools/
+│       ├── start.py
+│       ├── stop.py
+│       └── update.py
+└── core/
+    ├── config/
+    │   ├── cache.py
+    │   ├── filesystem.py
+    │   ├── log.py
+    │   └── services.py
+    ├── services/
+    │   ├── jira_service.py
+    │   ├── ldap_service.py
+    │   ├── psrv_service.py
+    │   └── tools_service.py
+    └── utils/
+        ├── dotdict.py
+        └── path_helper.py
+```
+
+The commands are structured into two groups, `releases` and `tools`. Each command is in its own file.
+
+The command groups are in the `commands` module.
+
+The `core` module contains:
+
+- the `config` module, where the configuration files are located
+- the `services` module, containing reusable Service classes
+- the `utils` module, containing helper functions
