@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "release-check"
-version = "0.3.0"
+version = "0.4.0"
 description = ""
 authors = [
     "William BLONDEL <william.blondel@horizontrading.io>"
@@ -22,6 +22,7 @@ requests = "^2.32.3"
 psutil = "^6.1.1"
 beautifulsoup4 = "^4.12.3"
 ldap3 = "^2.9.1"
+packaging = "^24.2"
 
 [tool.poetry.group.dev]
 optional = true

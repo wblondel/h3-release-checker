@@ -9,7 +9,7 @@ from ...core.services.psrv_service import PsrvService
                 nargs=1
                 )
 def stop(name):
-    """Stop the PSRV"""
+    """Stop the given tool."""
     if "psrv" in name:
         click.echo(f'Stopping PSRV... ')
         PsrvService.stop()

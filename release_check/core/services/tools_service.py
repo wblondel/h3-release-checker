@@ -1,15 +1,17 @@
 import os
 import platform
 import shutil
+import stat
 import zipfile
 from pathlib import Path
 from typing import Any, Optional
 
 import requests
+from packaging.version import parse
 from tqdm import tqdm
 
 from ...core.config import config
-import stat
+
 
 class ToolsService:
     """
@@ -22,21 +24,20 @@ class ToolsService:
     azul_zulu_package_metadata_endpoint = "/zulu/packages"
 
     @classmethod
-    def update_psrv(cls, dry_run: bool = False) -> Path:
+    def update_psrv(cls) -> Path:
         tmp_file = cls._download_file(
             cls.psrv_latest_build_url,
             "psrv.jar",
             to_cache=True,
-            dry_run=dry_run,
         )
 
         dst_dir: Path = config.filesystem.path / 'bin' / 'psrv'
-        new_file = cls._move_to_storage(tmp_file, dst_dir, dry_run)
+        new_file = cls._move_to_storage(tmp_file, dst_dir)
 
         return new_file
 
     @classmethod
-    def update_java(cls, dry_run: bool = False) -> Path:
+    def update_java(cls) -> Path:
         temp_extract_path: Path = config.cache.path / 'bin' / 'zulu'
         target_folder: Path = config.filesystem.path / 'bin' / 'zulu'
 
@@ -53,37 +54,35 @@ class ToolsService:
             url=latest_package["download_url"],
             filename="zulu.zip",
             to_cache=True,
-            dry_run=dry_run,
         )
 
-        if not dry_run:
-            cls._extract_with_progress(file, temp_extract_path)
-            file.unlink(missing_ok=True)
+        cls._extract_with_progress(file, temp_extract_path)
+        file.unlink(missing_ok=True)
 
-            # Move folder in cache to storage
-            extracted_contents = list(temp_extract_path.iterdir())
-            if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
-                raise ValueError("Expected a single folder in the zip file")
+        # Move folder in cache to storage
+        extracted_contents = list(temp_extract_path.iterdir())
+        if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
+            raise ValueError("Expected a single folder in the zip file")
 
-            jdk_folder: Path = extracted_contents[0]
+        jdk_folder: Path = extracted_contents[0]
 
-            print(f"Moving content to {target_folder}...")
-            for item in jdk_folder.iterdir():
-                destination = target_folder / item.name
+        print(f"Moving content to {target_folder}...")
+        for item in jdk_folder.iterdir():
+            destination = target_folder / item.name
 
-                if destination.exists(follow_symlinks=False):
-                    if destination.is_dir(follow_symlinks=False):
-                        shutil.rmtree(destination)
-                    else:
-                        os.remove(destination)
+            if destination.exists(follow_symlinks=False):
+                if destination.is_dir(follow_symlinks=False):
+                    shutil.rmtree(destination)
+                else:
+                    os.remove(destination)
 
-                shutil.move(item, destination)
+            shutil.move(item, destination)
 
-            shutil.rmtree(temp_extract_path)
+        shutil.rmtree(temp_extract_path)
 
-            # Update package uuid file
-            with open(target_folder / '.package_uuid', 'w') as f:
-                f.write(latest_package["package_uuid"])
+        # Update package uuid file
+        with open(target_folder / '.package_uuid', 'w') as f:
+            f.write(latest_package["package_uuid"])
 
         return target_folder
 
@@ -152,12 +151,12 @@ class ToolsService:
         if not r:
             raise Exception("No matching JDK found for this system")
 
-        highest_build = max(r, key=lambda x: x['openjdk_build_number'])
+        highest_build = max(r, key=lambda x: parse('.'.join(map(str, x['distro_version']))))
 
         return highest_build
 
     @staticmethod
-    def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False, dry_run: bool = False) -> Path:
+    def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False) -> Path:
         if to_cache:
             root_path: Path = config.cache.path
         else:
@@ -165,26 +164,24 @@ class ToolsService:
 
         bin_path = root_path / "bin"
 
-        if not dry_run:
-            Path(bin_path).mkdir(
-                mode=0o760,
-                exist_ok=True,
-                parents=True,
-            )
+        Path(bin_path).mkdir(
+            mode=0o760,
+            exist_ok=True,
+            parents=True,
+        )
 
         filepath = bin_path / filename
 
-        if not dry_run:
-            with requests.get(url, stream=True) as response:
-                response.raise_for_status()
+        with requests.get(url, stream=True) as response:
+            response.raise_for_status()
 
-                total = int(response.headers.get("content-length", 0))
+            total = int(response.headers.get("content-length", 0))
 
-                with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
-                                                        unit_divisor=1024) as bar:
-                    for chunk in response.iter_content(chunk_size=10 * chunk_size):
-                        size = file.write(chunk)
-                        bar.update(size)
+            with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
+                                                    unit_divisor=1024) as bar:
+                for chunk in response.iter_content(chunk_size=10 * chunk_size):
+                    size = file.write(chunk)
+                    bar.update(size)
 
         return filepath
 
@@ -269,12 +266,11 @@ class ToolsService:
                     pbar.update(file.file_size)
 
     @staticmethod
-    def _move_to_storage(tmp_file: Path, dst_dir: Path, dry_run: bool = False) -> Path:
+    def _move_to_storage(tmp_file: Path, dst_dir: Path) -> Path:
         new_file = dst_dir / tmp_file.name
 
-        if not dry_run:
-            dst_dir.mkdir(parents=True, exist_ok=True)
-            shutil.move(tmp_file, new_file)
+        dst_dir.mkdir(parents=True, exist_ok=True)
+        shutil.move(tmp_file, new_file)
 
         return new_file
 

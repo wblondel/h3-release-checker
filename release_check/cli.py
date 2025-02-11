@@ -10,7 +10,7 @@ from .core.config import config
 @click.group()
 @click.version_option()
 def cli():
-    """Amazing CLI to check the status of releases in Jira and PSRV."""
+    """Automated delivery manager CLI"""
 
 def main():
     _create_directories()

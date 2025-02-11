@@ -10,7 +10,7 @@ from ...core.services.jira_service import get_jira_service
 @click.option('--project-key', '-p', prompt=True, default="ET", help="JIRA Project key")
 @click.option('--release-prefix', '-r', prompt=True, default="H3", help="Release prefix")
 def get_latest(project_key, release_prefix):
-    """Get latest release."""
+    """Get the latest release."""
     jira = get_jira_service(
         server_url=config.services.jira.base_url,
         username=config.services.jira.email,

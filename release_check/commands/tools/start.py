@@ -51,6 +51,6 @@ def _start_psrv() -> PsrvService:
                 nargs=1
                 )
 def start(name):
-    """Start the chosen tool."""
+    """Start the given tool."""
     if "psrv" in name:
         _start_psrv()
