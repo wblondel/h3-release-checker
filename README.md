@@ -201,3 +201,15 @@ The `core` module contains:
 - the `config` module, where the configuration files are located
 - the `services` module, containing reusable Service classes
 - the `utils` module, containing helper functions
+
+## Deployment
+This project is currently deployed on `dashupgrade`.
+
+1. Log into the dashupgrade server
+2. Switch to the jiratoolprd user
+3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up`
+4. Pull the latest changes from the repository: `git pull`
+5. Make sure the project's environment is in sync with the `poetry.lock` file: `poetry sync`
+6. Make sure your `.env` file is updated based on the `.env.example` file
+
+Changes to the web interface have to be made on https://gitlab.hsoftware.com/ingalys-tools/jira-scripts/-/tree/next/devtransfer
