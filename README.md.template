@@ -1,25 +1,10 @@
+[[_TOC_]]
+
 # H3-Releases-Auto-Follow-Up
 
 This project provides a Command-Line Interface (CLI) tool designed to automate [the tasks done by the delivery
 manager](https://documentation.pages.hsoftware.com/org-docs/docs/hmm3/HowToDeliverH3/#tasks-done-by-the-delivery-manager).
 It operates in an environment integrated with Jira and [PSRV](https://psrv.pages.hsoftware.com/fmk2-psrv/doc/docs/).
-
-## Table of Contents
-* [Features](#features)
-  * [Release Management (JIRA + PSRV)](#release-management-jira--psrv)
-  * [Tool Management](#tool-management)
-  * [Integration with External Services](#integration-with-external-services)
-* [Getting started](#getting-started)
-  * [Prerequisites](#prerequisites)
-  * [Setup steps](#setup-steps)
-* [Commands](#commands)
-  * [Tools Management](#tools-management)
-    * [tools start](#tools-start)
-    * [tools stop](#tools-stop)
-    * [tools update](#tools-update)
-  * [Release Management](#release-management)
-    * [releases check](#releases-check)
-    * [releases get-latest](#releases-get-latest)
 
 ## Features
 ### Release Management (JIRA + PSRV)
