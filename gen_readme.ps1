@@ -17,9 +17,28 @@ try {
 
     # Regex to match placeholders {{{command_to_execute}}}
     $placeholderPattern = "{{{(.+?)}}}"
+    $matchesList = [regex]::Matches($content, $placeholderPattern)
+
+    # Count total placeholders for progress tracking
+    $totalPlaceholders = $matchesList.Count
+    $currentProgress = 0
+
+    if ($totalPlaceholders -eq 0) {
+        Write-Host "No placeholders found in the file."
+        exit 0
+    }
+
+    # Progress bar
+    Write-Host "Processing $totalPlaceholders placeholders..."
 
     # Replace the placeholders with command output
     $processedContent = $content -replace $placeholderPattern, {
+        # Update progress bar
+        $currentProgress++
+        Write-Progress -Activity "Replacing placeholders" `
+            -Status "Processing placeholder $currentProgress of $totalPlaceholders" `
+            -PercentComplete ($currentProgress / $totalPlaceholders * 100)
+
         try {
             # Capture the command inside the placeholder
             $command = $_.Groups[1].Value
