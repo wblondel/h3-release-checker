@@ -162,7 +162,7 @@ Options:
 ```
 
 ## Architecture Overview
-This project uses the Click package to create a modular CLI.
+This project uses the [Click](https://click.palletsprojects.com/en/stable/) package to create a modular CLI.
 
 ```
 release_check/

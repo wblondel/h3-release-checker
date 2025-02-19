@@ -99,7 +99,7 @@ Commands to manage and verify releases in Jira and PSRV are in the `releases` gr
 ```
 
 ## Architecture Overview
-This project uses the Click package to create a modular CLI.
+This project uses the [Click](https://click.palletsprojects.com/en/stable/) package to create a modular CLI.
 
 ```
 release_check/
@@ -142,9 +142,9 @@ The `core` module contains:
 ## Deployment
 This project is currently deployed on `dashupgrade`.
 
-1. Log into the dashupgrade server
-2. Switch to the jiratoolprd user
-3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up`
+1. Log into the `dashupgrade` server
+2. Switch to the `jiratoolprd` user
+3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up` directory
 4. Pull the latest changes from the repository: `git pull`
 5. Make sure the project's environment is in sync with the `poetry.lock` file: `poetry sync`
 6. Make sure your `.env` file is updated based on the `.env.example` file
