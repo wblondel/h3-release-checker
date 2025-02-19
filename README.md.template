@@ -97,3 +97,56 @@ Commands to manage and verify releases in Jira and PSRV are in the `releases` gr
 ```
 {{{release-check releases get-latest --help}}}
 ```
+
+## Architecture Overview
+This project uses the Click package to create a modular CLI.
+
+```
+release_check/
+├── __main__.py
+├── cli.py
+├── commands/
+│   ├── releases/
+│   │   ├── check.py
+│   │   └── get_latest.py
+│   └── tools/
+│       ├── start.py
+│       ├── stop.py
+│       └── update.py
+└── core/
+    ├── config/
+    │   ├── cache.py
+    │   ├── filesystem.py
+    │   ├── log.py
+    │   └── services.py
+    ├── services/
+    │   ├── jira_service.py
+    │   ├── ldap_service.py
+    │   ├── psrv_service.py
+    │   └── tools_service.py
+    └── utils/
+        ├── dotdict.py
+        └── path_helper.py
+```
+
+The commands are structured into two groups, `releases` and `tools`. Each command is in its own file.
+
+The command groups are in the `commands` module.
+
+The `core` module contains:
+
+- the `config` module, where the configuration files are located
+- the `services` module, containing reusable Service classes
+- the `utils` module, containing helper functions
+
+## Deployment
+This project is currently deployed on `dashupgrade`.
+
+1. Log into the dashupgrade server
+2. Switch to the jiratoolprd user
+3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up`
+4. Pull the latest changes from the repository: `git pull`
+5. Make sure the project's environment is in sync with the `poetry.lock` file: `poetry sync`
+6. Make sure your `.env` file is updated based on the `.env.example` file
+
+Changes to the web interface have to be made on https://gitlab.hsoftware.com/ingalys-tools/jira-scripts/-/tree/next/devtransfer
