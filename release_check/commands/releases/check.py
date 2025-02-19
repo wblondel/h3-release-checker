@@ -118,6 +118,7 @@ def check(
     jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
         release=next_release,
+        exclude_internal=True,
     )
 
     click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
@@ -212,7 +213,8 @@ def check(
             click.echo("Syncing all tickets, this may take a few minutes... ", nl=False)
 
             r_resync_tickets_psrv = psrv_session.post(
-                url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release_name_no_prefix}/tickets",
+                url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/"
+                    f"{next_release_name_no_prefix}/tickets",
                 json=[]
             )
             r_resync_tickets_psrv.raise_for_status()
@@ -318,7 +320,9 @@ def check(
 
     # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
     click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=False)
-    tickets_from_psrv_release = psrv_release_info["ticketIds"]
+    # I know I could just take the psrv_release_info["ticketsIds"] list,
+    # but I need to exclude tickets that have the INTERNAL release notes tag
+    tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
     click.echo("Done!")
 
     click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")

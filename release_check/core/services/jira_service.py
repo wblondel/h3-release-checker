@@ -235,7 +235,8 @@ class JiraService:
     def get_issues_in_release(
             self,
             project_key: str,
-            release: str | Version
+            release: str | Version,
+            exclude_internal: bool = False,
     ) -> ResultList[Issue]:
         """Fetch all issues in a given release for a specified project.
 
@@ -248,6 +249,7 @@ class JiraService:
             project_key (str): The identifier for the project in Jira.
             release (str | Version): The release identifier.
                     Can be a string representing the name of the release or an instance of the Version class.
+            exclude_internal (bool): If True, exclude issues with a Release Note Tags of "Internal" from the result.
 
         Returns:
             list: A list of issues associated with the specified release.
@@ -264,6 +266,18 @@ class JiraService:
             raise ClickException(f"Invalid release type: {type(release)}")
 
         jql_query = f'project = {project_key} AND fixVersion = "{release_name}"'
+
+        if exclude_internal:
+            # custom field number = 11 425
+            # Internal: 11 528
+            # Behavior Change: 11 529
+            # Configuration Change: 11 530
+            # Client: 11 531
+            # Public: 11 571
+            # Action required: 11 707
+
+            jql_query += ' AND cf[11425] not in (11528)'
+
         issues: ResultList[Issue] = self.client.search_issues(jql_str=jql_query, maxResults=False)
 
         return issues
