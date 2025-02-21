@@ -86,6 +86,7 @@ def check(
 
     # <editor-fold desc="Get release information from Jira">
     click.echo(f"Jira project: {project_key}")
+    click.echo("Getting release info from Jira... ", nl=False)
 
     if not release:
         try:
@@ -111,16 +112,21 @@ def check(
     next_release_date = getattr(next_release, 'releaseDate', 'No release date')
     next_release_status = t_green + "Released" + t_reset if next_release.released else t_red + "Unreleased" + t_reset
     next_release_name_no_prefix = next_release.name[len(release_prefix) + 1:]
+
+    click.echo("Done!")
     click.echo(f"Name: {next_release.name} | {next_release_status} | Release Date: {next_release_date}")
     # </editor-fold>
 
     # <editor-fold desc="Get tickets from Jira">
+    click.echo("Getting tickets from Jira... ", nl=False)
+
     jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
         release=next_release,
         exclude_internal=True,
     )
 
+    click.echo("Done!")
     click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
     jira_release_tickets_ids = [issue.key for issue in jira_release_tickets]
     # click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
@@ -130,7 +136,7 @@ def check(
     psrv = None
 
     if start_psrv:
-        click.echo("Starting the PSRV...")
+        click.echo("Starting the PSRV... ", nl=False)
 
         psrv = PsrvService(
             java_path=get_java_exec_path(),
@@ -149,17 +155,21 @@ def check(
 
         psrv.start()
 
+        click.echo("Done!")
         click.echo(f"PSRV started with PID {psrv.pid}.")
 
-        click.echo("Waiting for PSRV good health status...")
+        click.echo("Waiting for PSRV good health status... ", nl=False)
         while True:
             if psrv.is_healthy():
-                click.echo("PSRV is up! Waiting for another 5 seconds...")
+                #click.echo("PSRV is up! Waiting for another 5 seconds...")
+                click.echo("U", nl=False)
                 sleep(5)
                 break
             else:
-                click.echo("PSRV is down. Waiting for 5 seconds...")
+                #click.echo("PSRV is down. Waiting for 5 seconds...")
+                click.echo("D", nl=False)
                 sleep(5)
+        click.echo(" Done!")
     # </editor-fold>
 
     # <editor-fold desc="Requests to PSRV">
@@ -293,12 +303,12 @@ def check(
 
         # <editor-fold desc="Delete dummy CR">
         if dummy_cr:
-            click.echo("Deleting dummy CR...", nl=False)
+            click.echo("Deleting dummy CR... ", nl=False)
 
             r_delete_dummy_cr = psrv_session.delete(f"{psrv_config.server_url}{dummy_cr["url"]}")
             r_delete_dummy_cr.raise_for_status()
 
-            click.echo(" Done!")
+            click.echo("Done!")
         # </editor-fold>
     # </editor-fold>
 
@@ -368,21 +378,22 @@ def check(
     # </editor-fold>
 
     # <editor-fold desc="Show the change requests as a table">
-    click.echo()
+    #click.echo()
     tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
     tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
-    click.echo(tbl1)
+    #click.echo(tbl1)
     # </editor-fold>
 
     # <editor-fold desc="Show the outdated packages as a table">
-    click.echo()
+    #click.echo()
     tbl2_headers = ["Package ID", "Version", "Latest Version", "Penultimate Version"]
     tbl2 = _create_table_from_list_of_dicts(outdated_packages, tbl2_headers)
-    click.echo(tbl2)
+    #click.echo(tbl2)
     # </editor-fold>
 
     # <editor-fold desc="Show the tickets information as a table">
-    click.echo()
+    #click.echo()
+    click.echo("Preparing the tickets information table... ", nl=False)
 
     table = PrettyTable()
     table.field_names = [
@@ -515,12 +526,13 @@ def check(
         "Is OK?": format_boolean,
     }
 
-    click.echo(table.get_string(sortby="ID"))
-
+    click.echo("Done!")
+    #click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
     # <editor-fold desc="Print status checks summary">
-    click.echo()
+    #click.echo()
+    click.echo("Preparing the status checks summary... ", nl=False)
 
     unready_tickets = [
         t.key
@@ -534,23 +546,28 @@ def check(
         if t[17] is True and t[14]
     ]
 
-    if tickets_only_in_jira_rel:
-        click.echo(
-            f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
-    if tickets_only_in_psrv_rel:
-        click.echo(
-            f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
-    if psrv_disabled_crs_list:
-        click.echo("/!\\ There are disabled change requests.")
-    if outdated_packages:
-        click.echo("/!\\ There are outdated packages in the dummy CR.")
-    if tickets_with_invalid_pkgs:
-        click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
-    if unready_tickets:
-        click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
+    click.echo("Done!")
+
+    if False:
+        if tickets_only_in_jira_rel:
+            click.echo(
+                f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
+        if tickets_only_in_psrv_rel:
+            click.echo(
+                f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
+        if psrv_disabled_crs_list:
+            click.echo("/!\\ There are disabled change requests.")
+        if outdated_packages:
+            click.echo("/!\\ There are outdated packages in the dummy CR.")
+        if tickets_with_invalid_pkgs:
+            click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
+        if unready_tickets:
+            click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
     # </editor-fold>
 
-    # <editor-fold desc="Send message on Teams channel">
+    # <editor-fold desc="Prepare message to send on the Microsoft Teams channel">
+    click.echo("Preparing the message to send on the Teams channel... ", nl=False)
+
     project_image = jira.get_image_data_for_project(project_key)
     base64_data = base64.b64encode(project_image).decode('utf-8')
     data_uri = f'data:image/png;base64,{base64_data}'
@@ -905,7 +922,11 @@ def check(
             },
         ]
     }
+    click.echo("Done!")
+    # </editor-fold>
 
+    # <editor-fold desc="Send the message on the Teams channel">
+    click.echo("Sending the message on the Teams channel... ", nl=False)
     with requests.Session() as s:
         retries = Retry(
             total=5,
@@ -928,7 +949,7 @@ def check(
         )
 
         r.raise_for_status()
-
+    click.echo("Done!")
     # </editor-fold>
 
 
