@@ -52,6 +52,8 @@ def _create_table_from_list_of_dicts(
               help="Update the tools before doing the checks.")
 @click.option("--resync-tickets/--no-resync-tickets", show_default=True, default=True,
               help="Resync all tickets before doing the checks.")
+@click.option("--show-done-each-step/--no-show-done-each-step", show_default=True, default=False,
+              help="On each step, write 'Done!' at the end of line when done.")
 def check(
         project_key: str,
         release_prefix: str,
@@ -60,8 +62,11 @@ def check(
         start_psrv: bool,
         hard_reset_repo: bool,
         update_tools: bool,
-        resync_tickets: bool
+        resync_tickets: bool,
+        show_done_each_step: bool,
 ):
+    nl = not show_done_each_step
+
     """Check release."""
     # <editor-fold desc="Update the tools">
     if update_tools:
@@ -86,7 +91,7 @@ def check(
 
     # <editor-fold desc="Get release information from Jira">
     click.echo(f"Jira project: {project_key}")
-    click.echo("Getting release info from Jira... ", nl=False)
+    click.echo("Getting release info from Jira... ", nl=nl)
 
     if not release:
         try:
@@ -113,12 +118,12 @@ def check(
     next_release_status = t_green + "Released" + t_reset if next_release.released else t_red + "Unreleased" + t_reset
     next_release_name_no_prefix = next_release.name[len(release_prefix) + 1:]
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     click.echo(f"Name: {next_release.name} | {next_release_status} | Release Date: {next_release_date}")
     # </editor-fold>
 
     # <editor-fold desc="Get tickets from Jira">
-    click.echo("Getting tickets from Jira... ", nl=False)
+    click.echo("Getting tickets from Jira... ", nl=nl)
 
     jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
@@ -126,7 +131,7 @@ def check(
         exclude_internal=True,
     )
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
     jira_release_tickets_ids = [issue.key for issue in jira_release_tickets]
     # click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
@@ -136,7 +141,7 @@ def check(
     psrv = None
 
     if start_psrv:
-        click.echo("Starting the PSRV... ", nl=False)
+        click.echo("Starting the PSRV... ", nl=nl)
 
         psrv = PsrvService(
             java_path=get_java_exec_path(),
@@ -156,27 +161,31 @@ def check(
 
         psrv.start()
 
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
         click.echo(f"PSRV started with PID {psrv.pid}.")
 
-        click.echo("Waiting for PSRV good health status... ", nl=False)
+        click.echo("Waiting for PSRV good health status... ", nl=nl)
         while True:
             if psrv.is_healthy():
-                #click.echo("PSRV is up! Waiting for another 5 seconds...")
-                click.echo("U", nl=False)
+                if not show_done_each_step:
+                    click.echo("PSRV is up! Waiting for another 5 seconds...")
+                else:
+                    click.echo("U", nl=False)
                 sleep(5)
                 break
             else:
-                #click.echo("PSRV is down. Waiting for 5 seconds...")
-                click.echo("D", nl=False)
+                if not show_done_each_step:
+                    click.echo("PSRV is down. Waiting for 5 seconds...")
+                else:
+                    click.echo("D", nl=False)
                 sleep(5)
-        click.echo(" Done!")
+        click.echo(" Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Requests to PSRV">
     with requests.Session() as psrv_session:
         # <editor-fold desc="Log into PSRV web interface">
-        click.echo("Logging into PSRV web interface... ", nl=False)
+        click.echo("Logging into PSRV web interface... ", nl=nl)
 
         r_login_psrv = psrv_session.post(
             url=f"{psrv_config.server_url}/api/login",
@@ -187,27 +196,27 @@ def check(
         )
         r_login_psrv.raise_for_status()
 
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Hard reset local repo">
         if hard_reset_repo:
-            click.echo("Hard resetting local repo... ", nl=False)
+            click.echo("Hard resetting local repo... ", nl=nl)
 
             r_reset_report_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/reset/repo")
             r_reset_report_psrv.raise_for_status()
 
-            click.echo("Done!")
+            click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Pull changes from origin">
         if hard_reset_repo:
-            click.echo("Pulling changes from origin... ", nl=False)
+            click.echo("Pulling changes from origin... ", nl=nl)
 
             r_pull_changes_psrv = psrv_session.post(f"{psrv_config.server_url}/api/repo/pull/repo")
             r_pull_changes_psrv.raise_for_status()
 
-            click.echo("Done!")
+            click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Deduct distribution name">
@@ -221,7 +230,7 @@ def check(
 
         # <editor-fold desc="Sync all tickets">
         if resync_tickets:
-            click.echo("Syncing all tickets, this may take a few minutes... ", nl=False)
+            click.echo("Syncing all tickets, this may take a few minutes... ", nl=nl)
 
             r_resync_tickets_psrv = psrv_session.post(
                 url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/"
@@ -230,11 +239,11 @@ def check(
             )
             r_resync_tickets_psrv.raise_for_status()
 
-            click.echo("Done!")
+            click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Get release info from PSRV">
-        click.echo("Getting release info from PSRV... ", nl=False)
+        click.echo("Getting release info from PSRV... ", nl=nl)
 
         r_get_release_psrv = psrv_session.get(
             url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release_name_no_prefix}"
@@ -242,11 +251,11 @@ def check(
         r_get_release_psrv.raise_for_status()
         psrv_release_info = r_get_release_psrv.json()
 
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Create dummy CR">
-        click.echo("Creating dummy CR... ", nl=False)
+        click.echo("Creating dummy CR... ", nl=nl)
 
         r_create_dummy_cr_psrv = psrv_session.post(
             url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release_name_no_prefix}",
@@ -258,21 +267,21 @@ def check(
         r_create_dummy_cr_psrv.raise_for_status()
         dummy_cr = r_create_dummy_cr_psrv.json()
 
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Get repo information">
-        click.echo("Getting repo information... ", nl=False)
+        click.echo("Getting repo information... ", nl=nl)
 
         r_get_repo_psrv = psrv_session.get(f"{psrv_config.server_url}/api/repository")
         r_get_repo_psrv.raise_for_status()
         psrv_repo = r_get_repo_psrv.json()
 
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Find outdated packages in dummy CR">
-        click.echo("Finding outdated packages in dummy CR... ", nl=False)
+        click.echo("Finding outdated packages in dummy CR... ", nl=nl)
         dummy_cr_package_rules: list = dummy_cr["packageRules"]
         psrv_repo_packages: list = psrv_repo["packages"]
 
@@ -299,48 +308,48 @@ def check(
                     "penultimateVersion": penultimate,
                 })
 
-        click.echo(" Done!")
+        click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
 
         # <editor-fold desc="Delete dummy CR">
         if dummy_cr:
-            click.echo("Deleting dummy CR... ", nl=False)
+            click.echo("Deleting dummy CR... ", nl=nl)
 
             r_delete_dummy_cr = psrv_session.delete(f"{psrv_config.server_url}{dummy_cr["url"]}")
             r_delete_dummy_cr.raise_for_status()
 
-            click.echo("Done!")
+            click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
     # </editor-fold>
 
     # <editor-fold desc="Stop PSRV">
     if stop_psrv:
-        click.echo("Stopping the PSRV... ", nl=False)
+        click.echo("Stopping the PSRV... ", nl=nl)
         PsrvService.stop(instance=psrv)
-        click.echo("Done!")
+        click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Extract the list of known packages from PSRV release">
-    click.echo("Extracting the list of known packages from PSRV release... ", nl=False)
+    click.echo("Extracting the list of known packages from PSRV release... ", nl=nl)
 
     known_packages = [package['packageId'] for package in psrv_release_info["packageRules"]]
     known_packages.extend(["ALL"])
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
-    click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=False)
+    click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=nl)
     # I know I could just take the psrv_release_info["ticketsIds"] list,
     # but I need to exclude tickets that have the INTERNAL release notes tag
     tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
 
     click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")
     # </editor-fold>
 
     # <editor-fold desc="Extract the change requests from PSRV release">
-    click.echo("Extracting the change requests from PSRV release... ", nl=False)
+    click.echo("Extracting the change requests from PSRV release... ", nl=nl)
 
     psrv_crs = psrv_release_info["changeRequests"]
     psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr['disabled'] is True]
@@ -355,27 +364,27 @@ def check(
         for psrv_disabled_cr in psrv_disabled_crs
     ]
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Determine which tickets are only in the Jira rel, and which tickets are only in the PSRV rel">
     click.echo(
         "Determining which tickets are only in the Jira release, and which tickets are only in the PSRV release... ",
-        nl=False)
+        nl=nl)
 
     tickets_only_in_psrv_rel = list(set(tickets_from_psrv_release) - set(jira_release_tickets_ids))
     tickets_only_in_jira_rel = list(set(jira_release_tickets_ids) - set(tickets_from_psrv_release))
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Get from Jira the tickets that are only in the PSRV release">
-    click.echo("Getting from Jira the tickets that are only in the PSRV release... ", nl=False)
+    click.echo("Getting from Jira the tickets that are only in the PSRV release... ", nl=nl)
 
     for ticket_only_in_psrv_rel in tickets_only_in_psrv_rel:
         jira_release_tickets.append(jira.get_issue(ticket_only_in_psrv_rel))
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Show the change requests as a table">
@@ -394,7 +403,7 @@ def check(
 
     # <editor-fold desc="Show the tickets information as a table">
     #click.echo()
-    click.echo("Preparing the tickets information table... ", nl=False)
+    click.echo("Preparing the tickets information table... ", nl=nl)
 
     table = PrettyTable()
     table.field_names = [
@@ -527,13 +536,13 @@ def check(
         "Is OK?": format_boolean,
     }
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     #click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
     # <editor-fold desc="Print status checks summary">
     #click.echo()
-    click.echo("Preparing the status checks summary... ", nl=False)
+    click.echo("Preparing the status checks summary... ", nl=nl)
 
     unready_tickets = [
         t.key
@@ -547,7 +556,7 @@ def check(
         if t[17] is True and t[14]
     ]
 
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
 
     if False:
         if tickets_only_in_jira_rel:
@@ -567,7 +576,7 @@ def check(
     # </editor-fold>
 
     # <editor-fold desc="Prepare message to send on the Microsoft Teams channel">
-    click.echo("Preparing the message to send on the Teams channel... ", nl=False)
+    click.echo("Preparing the message to send on the Teams channel... ", nl=nl)
 
     project_image = jira.get_image_data_for_project(project_key)
     base64_data = base64.b64encode(project_image).decode('utf-8')
@@ -923,11 +932,11 @@ def check(
             },
         ]
     }
-    click.echo("Done!")
+    click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
     # <editor-fold desc="Send the message on the Teams channel">
-    click.echo("Sending the message on the Teams channel... ", nl=False)
+    click.echo("Sending the message on the Teams channel... ", nl=nl)
     with requests.Session() as s:
         retries = Retry(
             total=5,
@@ -950,6 +959,7 @@ def check(
         )
 
         r.raise_for_status()
+
     click.echo("Done!")
     # </editor-fold>
 
