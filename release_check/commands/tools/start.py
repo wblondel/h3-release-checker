@@ -26,6 +26,7 @@ def _start_psrv() -> PsrvService:
         setup=psrv_config.setup,
         artifactory_host=psrv_config.artifactory_host,
         remote_repository=psrv_config.packaging_repository,
+        open_browser=psrv_config.open_browser,
     )
 
     psrv.start()

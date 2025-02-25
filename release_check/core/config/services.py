@@ -27,6 +27,7 @@ Environment Variables:
     PSRV_PACKAGING_REPOSITORY: URL of the packaging repository.
     PSRV_USER: Username to use to connect to PSRV.
     PSRV_PASSWORD: Password to use to connect to PSRV.
+    PSRV_OPEN_BROWSER: Whether the PSRV should open the web browser or not.
 """
 
 from os import getenv
@@ -64,5 +65,6 @@ services = {
         'packaging_repository': getenv('PSRV_PACKAGING_REPOSITORY'),
         'user': getenv('PSRV_USER'),
         'password': getenv('PSRV_PASSWORD'),
+        'open_browser': (getenv('PSRV_OPEN_BROWSER', 'False').lower() == 'true'),
     }
 }

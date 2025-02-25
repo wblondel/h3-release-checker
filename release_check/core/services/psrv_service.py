@@ -30,6 +30,7 @@ class PsrvService:
             setup: str,
             artifactory_host: str,
             remote_repository: str,
+            open_browser: bool,
     ):
         """Initialize the PSRV service."""
         self.java_path = java_path
@@ -45,6 +46,7 @@ class PsrvService:
         self.setup = setup
         self.artifactory_host = artifactory_host
         self.remote_repository = remote_repository
+        self.open_browser = open_browser
 
     def start(self):
         """Start the PSRV."""
@@ -69,6 +71,7 @@ class PsrvService:
             '-setup', self.setup,
             '-artifactoryHost', self.artifactory_host,
             '-remoteRepository', self.remote_repository,
+            '-openBrowser', str(self.open_browser).lower(),
         ]
 
         process = subprocess.Popen(
