@@ -146,6 +146,10 @@ Options:
   --resync-tickets / --no-resync-tickets
                                   Resync all tickets before doing the checks.
                                   [default: resync-tickets]
+  --show-done-each-step / --no-show-done-each-step
+                                  On each step, write 'Done!' at the end of
+                                  line when done.  [default: no-show-done-
+                                  each-step]
   --help                          Show this message and exit.
 ```
 
@@ -205,9 +209,9 @@ The `core` module contains:
 ## Deployment
 This project is currently deployed on `dashupgrade`.
 
-1. Log into the dashupgrade server
-2. Switch to the jiratoolprd user
-3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up`
+1. Log into the `dashupgrade` server
+2. Switch to the `jiratoolprd` user
+3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up` directory
 4. Pull the latest changes from the repository: `git pull`
 5. Make sure the project's environment is in sync with the `poetry.lock` file: `poetry sync`
 6. Make sure your `.env` file is updated based on the `.env.example` file

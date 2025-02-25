@@ -65,9 +65,9 @@ def check(
         resync_tickets: bool,
         show_done_each_step: bool,
 ):
+    """Check release."""
     nl = not show_done_each_step
 
-    """Check release."""
     # <editor-fold desc="Update the tools">
     if update_tools:
         if start_psrv:
