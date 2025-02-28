@@ -3,7 +3,6 @@ from pathlib import Path
 
 import click
 
-from release_check.commands.debug import debug_group
 from release_check.commands.releases import releases_group
 from release_check.commands.tools import tools_group
 
@@ -30,7 +29,6 @@ def main():
     except Exception as e:
         pass
 
-    cli.add_command(debug_group)
     cli.add_command(releases_group)
     cli.add_command(tools_group)
 
