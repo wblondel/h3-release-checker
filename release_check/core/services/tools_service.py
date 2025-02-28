@@ -5,6 +5,7 @@ import shutil
 import stat
 import zipfile
 from pathlib import Path
+from time import sleep
 from typing import Any, Optional
 
 import requests
@@ -109,9 +110,25 @@ class ToolsService:
                 else:
                     os.remove(destination)
 
-            shutil.move(item, destination)
+            # I know this is ugly, but on 2025/02/26, Access Denied 5 errors started appearing,
+            # and this is the only workaround I found.
+            # I suspect MalwareBytes to temporarily lock files.
+            while True:
+                try:
+                    shutil.move(item, destination)
+                except Exception as e:
+                    sleep(1)
+                break
 
-        shutil.rmtree(temp_extract_path)
+        # I know this is ugly, but on 2025/02/26, Access Denied 5 errors started appearing,
+        # and this is the only workaround I found.
+        # I suspect MalwareBytes to temporarily lock files.
+        while True:
+            try:
+                shutil.rmtree(temp_extract_path)
+            except Exception as e:
+                sleep(1)
+            break
 
         # Update package uuid file
         with open(target_folder / '.package_uuid', 'w') as f:
