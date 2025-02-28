@@ -66,5 +66,8 @@ services = {
         'user': getenv('PSRV_USER'),
         'password': getenv('PSRV_PASSWORD'),
         'open_browser': (getenv('PSRV_OPEN_BROWSER', 'False').lower() == 'true'),
+    },
+    'dashboard': {
+        'url': getenv('DASHBOARD_URL'),
     }
 }

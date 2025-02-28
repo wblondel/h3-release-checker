@@ -597,7 +597,8 @@ def check(
 
     card_data = {
         "title": f"Release Report {next_release.name}",
-        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}.",
+        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}. "
+                       f"All Internal tickets were ignored.",
         "project": {
             "name": "ET",
             "avatar": data_uri,
@@ -897,6 +898,11 @@ def check(
                             "type": "Action.OpenUrl",
                             "title": "View Jira release",
                             "url": card_data["release"]["url"],
+                        },
+                        {
+                            "type": "Action.OpenUrl",
+                            "title": "Generate new report",
+                            "url": config.services.dashboard.url,
                         }
                     ],
                     "msteams": {
