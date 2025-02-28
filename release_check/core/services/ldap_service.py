@@ -1,5 +1,7 @@
 """LDAP Service class."""
-from ldap3 import ALL, SUBTREE, Connection, Server, SASL, GSSAPI, NTLM, KERBEROS
+from typing import Optional
+
+from ldap3 import ALL, SUBTREE, Connection, Server, SASL, KERBEROS
 from ldap3.utils.conv import escape_filter_chars
 import platform
 
@@ -7,14 +9,21 @@ import platform
 class LdapService:
     """Service for interacting with an Active Directory LDAP server."""
 
-    def __init__(self, server_url: str, base_dn: str,
-                 username: str = None, password: str = None,
-                 use_ssl: bool = True):
+    def __init__(
+            self,
+            server_url: str,
+            base_dn: str,
+            username: str,
+            password: Optional[str] = None,
+            domain: Optional[str] = None,
+            use_ssl: bool = True
+    ):
         """Initialize the LdapService with server details and user credentials."""
         self.server_url = server_url
+        self.base_dn = base_dn
         self.username = username
         self.password = password
-        self.base_dn = base_dn
+        self.domain = domain
         self.use_ssl = use_ssl
 
     def get_users_by_email(self, email_to_search):
@@ -40,16 +49,14 @@ class LdapService:
             # Initialize the LDAP server and connection
             server = Server(self.server_url, get_info=ALL, use_ssl=self.use_ssl)
 
-            # Option #1: Connect with username and password
-            connection = Connection(server, user=self.username, password=self.password, auto_bind=True)
-
-            # Option #2: Connect using machine's gMSA credentials
-            # connection = Connection(
-            #     server,
-            #     authentication=SASL,
-            #     sasl_mechanism=GSSAPI,
-            #     auto_bind=True
-            # )
+            # Windows authentication using the computer's identity
+            connection = Connection(
+                server,
+                user=f"{self.domain}\\{self.username}",
+                authentication=SASL,
+                sasl_mechanism=KERBEROS,
+                auto_bind=True
+            )
 
             # Perform the search
             connection.search(
@@ -75,44 +82,34 @@ class LdapService:
                 connection.unbind()
 
     def check_connection(self):
-        gmsa_name = "gMSA_Script"
-        domain = "HORIZON"
+        server = Server(self.server_url, get_info=ALL, use_ssl=self.use_ssl)
+        os_type = platform.system()
 
-        try:
-            server = Server(self.server_url, get_info=ALL, use_ssl=self.use_ssl)
-            os_type = platform.system()
+        if os_type == "Windows":
+            # Windows authentication using the computer's identity
+            connection = Connection(
+                server,
+                user=f"{self.domain}\\{self.username}",
+                authentication=SASL,
+                sasl_mechanism=KERBEROS,
+                auto_bind=True
+            )
+        elif os_type == "Linux":
+            connection = None
+            raise Exception("Linux not supported yet")
+            # Linux authentication using Kerberos/GSSAPI
+            # Requires proper Kerberos configuration
 
-            if os_type == "Windows":
-                # Windows authentication using the computer's identity
-                connection = Connection(
-                    server,
-                    user=f"{domain}\\{gmsa_name}$",
-                    authentication=SASL,
-                    sasl_mechanism=KERBEROS,
-                    auto_bind=True
-                )
+            # Set the KRB5_KTNAME environment variable if using a keytab file
+            # os.environ["KRB5_KTNAME"] = "/path/to/your/keytab/file"
+            #connection = Connection(
+            #    server,
+            #    authentication=SASL,
+            #    sasl_mechanism=KERBEROS,
+            #    sasl_credentials=(True,),  # Use default credentials from ticket cache
+            #    auto_bind=True
+            #)
+        else:
+            raise Exception(f"Unsupported operating system: {os_type}")
 
-                print(f"Connected to {server} as {gmsa_name} using Windows authentication")
-            elif os_type == "Linux":
-                # Linux authentication using Kerberos/GSSAPI
-                # Requires proper Kerberos configuration
-
-                # Set the KRB5_KTNAME environment variable if using a keytab file
-                # os.environ["KRB5_KTNAME"] = "/path/to/your/keytab/file"
-                connection = Connection(
-                    server,
-                    authentication=SASL,
-                    sasl_mechanism=GSSAPI,
-                    sasl_credentials=(True,),  # Use default credentials from ticket cache
-                    auto_bind=True
-                )
-                print(f"Connected to {server} using Kerberos authentication")
-            else:
-                print(f"Unsupported operating system: {os_type}")
-                return None
-
-            return connection
-        except Exception as e:
-            raise e
-            return None
-
+        return connection

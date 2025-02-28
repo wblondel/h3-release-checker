@@ -42,6 +42,7 @@ services = {
         'host': getenv('LDAP_HOST'),
         'username': getenv('LDAP_USERNAME'),
         'password': getenv('LDAP_PASSWORD'),
+        'domain': getenv('LDAP_DOMAIN'),
         'base_dn': getenv('LDAP_BASE_DN'),
         'use_ssl': (getenv('LDAP_USE_SSL', 'False').lower() == 'true'),
     },
