@@ -14,21 +14,19 @@ Example:
         value = config['file_name']['setting']  # dictionary notation
 """
 
-import importlib
-import os
-
 from dotenv import load_dotenv
 
 from ..utils.dotdict import DotDict
+from .cache import cache
+from .filesystem import filesystem
+from .log import log
+from .services import services
 
 load_dotenv()
 
-config = DotDict()
-
-# Autodiscover and import all modules in the config directory
-config_dir = os.path.dirname(__file__)
-for filename in os.listdir(config_dir):
-    if filename.endswith('.py') and filename != '__init__.py':
-        module_name = f'.{filename[:-3]}'
-        module = importlib.import_module(module_name, package=__package__)
-        config[filename[:-3]] = getattr(module, filename[:-3])
+config = DotDict({
+    'cache': cache,
+    'filesystem': filesystem,
+    'log': log,
+    'services': services
+})
