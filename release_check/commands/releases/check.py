@@ -987,7 +987,7 @@ def _get_invalid_packages(ticket_packages, release_package_rules):
 def _tickets_list_to_formatted_string(ticket_ids, with_link=False):
     return ", ".join(
         [
-            f"[{ticket_id}]({urljoin(config.services.jira.base_url, f"browse/{ticket_id}")})" if with_link
+            f"[{ticket_id}]({urljoin(config.services.jira.base_url, f'browse/{ticket_id}')})" if with_link
             else f"{ticket_id}"
             for ticket_id in ticket_ids
         ]
