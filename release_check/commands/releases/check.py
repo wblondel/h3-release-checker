@@ -713,9 +713,6 @@ def check(
         if all(not assignee_data[key] for key in assignee_data):
             continue
 
-        # TODO: use gMSA that will be given by Eddy.
-        #   I asked Eddy on 2025/02/04 to create a gMSA that I can use to query the AD.
-
         ldap = LdapService(
             server_url=config.services.ldap.host,
             username=config.services.ldap.username,
