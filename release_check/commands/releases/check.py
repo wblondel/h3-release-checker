@@ -53,6 +53,8 @@ def _create_table_from_list_of_dicts(
               help="Update the tools before doing the checks.")
 @click.option("--resync-tickets/--no-resync-tickets", show_default=True, default=True,
               help="Resync all tickets before doing the checks.")
+@click.option("--push-commit/--no-push-commit", show_default=True, default=False,
+              help="Push the 'Refresh tickets' commit after synchronization.")
 @click.option("--show-done-each-step/--no-show-done-each-step", show_default=True, default=False,
               help="On each step, write 'Done!' at the end of line when done.")
 def check(
@@ -64,6 +66,7 @@ def check(
         hard_reset_repo: bool,
         update_tools: bool,
         resync_tickets: bool,
+        push_commit: bool,
         show_done_each_step: bool,
 ):
     """Check release."""
@@ -239,6 +242,21 @@ def check(
                 json=[]
             )
             r_resync_tickets_psrv.raise_for_status()
+
+            click.echo("Done!") if show_done_each_step else None
+        # </editor-fold>
+
+        # <editor-fold desc="Push commit">
+        if push_commit:
+            click.echo("Pushing commit... ", nl=nl)
+
+            r_push_commit_psrv = psrv_session.post(
+                url=f"{psrv_config.server_url}/"
+                    f"api/repo/push/repo"
+            )
+            r_push_commit_psrv.raise_for_status()
+
+            psrv_push_info = r_push_commit_psrv.json()
 
             click.echo("Done!") if show_done_each_step else None
         # </editor-fold>

@@ -146,6 +146,9 @@ Options:
   --resync-tickets / --no-resync-tickets
                                   Resync all tickets before doing the checks.
                                   [default: resync-tickets]
+  --push-commit / --no-push-commit
+                                  Push the 'Refresh tickets' commit after
+                                  synchronization.  [default: no-push-commit]
   --show-done-each-step / --no-show-done-each-step
                                   On each step, write 'Done!' at the end of
                                   line when done.  [default: no-show-done-
