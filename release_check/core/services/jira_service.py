@@ -101,20 +101,28 @@ class JiraService:
         releases = self.client.project_versions(project_key)
 
         def filter_release(v: Version):
+            """Determine whether the release should be included.
+
+            Args:
+                v: A Jira version / release object.
+
+            Returns:
+                bool: Whether the release should be included.
+            """
             if v.archived and not include_archived:
-                return False
+                return False  # Archived release
 
             if v.released and not include_released:
-                return False
+                return False  # Released release
 
             if not v.released and not include_unreleased:
-                return False
+                return False  # Unreleased release
 
             if not hasattr(v, "releaseDate") and must_have_release_date:
-                return False
+                return False  # Missing release date
 
             if starts_with is not None and not _matches_format(v.name, starts_with):
-                return False
+                return False  # Name pattern mismatch
 
             return True
 
@@ -129,7 +137,7 @@ class JiraService:
     ) -> Optional[Version]:
         """Retrieve the next release that matches the given criteria from a list of releases for a specific project.
 
-        This function filters releases based on specified criteria andthen selects
+        This function filters releases based on specified criteria and then selects
         the first release according to the release date.
 
         Args:
