@@ -5,7 +5,6 @@ import click
 
 from release_check.commands.releases import releases_group
 from release_check.commands.tools import tools_group
-
 from release_check.core.config import config
 
 
@@ -26,7 +25,7 @@ def main():
     """
     try:
         _create_directories()
-    except Exception as e:
+    except Exception:
         pass
 
     cli.add_command(releases_group)

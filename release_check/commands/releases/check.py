@@ -14,12 +14,12 @@ from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
 
 from ...core.config import config
+from ...core.enums.jira_custom_field import JiraCustomField
 from ...core.services.jira_service import get_jira_service
 from ...core.services.ldap_service import LdapService
 from ...core.services.psrv_service import PsrvService
 from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
-from ...core.enums.jira_custom_field import JiraCustomField
 
 
 def _create_table_from_list_of_dicts(
@@ -407,7 +407,7 @@ def check(
     # </editor-fold>
 
     # <editor-fold desc="Show the tickets information as a table">
-    #click.echo()
+    # click.echo()
     click.echo("Preparing the tickets information table... ", nl=nl)
 
     table = PrettyTable()
@@ -542,7 +542,7 @@ def check(
     }
 
     click.echo("Done!") if show_done_each_step else None
-    #click.echo(table.get_string(sortby="ID"))
+    # click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
     # <editor-fold desc="Extracting unready tickets and tickets with invalid packages">
@@ -564,7 +564,7 @@ def check(
     # </editor-fold>
 
     # <editor-fold desc="Print status checks summary">
-    #click.echo()
+    # click.echo()
     # if tickets_only_in_jira_rel:
     #     click.echo(
     #         f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")

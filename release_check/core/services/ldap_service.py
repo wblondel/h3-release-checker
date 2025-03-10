@@ -1,9 +1,9 @@
 """LDAP Service class."""
+import platform
 from typing import Optional
 
-from ldap3 import ALL, SUBTREE, Connection, Server, SASL, KERBEROS
+from ldap3 import ALL, KERBEROS, SASL, SUBTREE, Connection, Server
 from ldap3.utils.conv import escape_filter_chars
-import platform
 
 
 class LdapService:
@@ -102,13 +102,13 @@ class LdapService:
 
             # Set the KRB5_KTNAME environment variable if using a keytab file
             # os.environ["KRB5_KTNAME"] = "/path/to/your/keytab/file"
-            #connection = Connection(
-            #    server,
-            #    authentication=SASL,
-            #    sasl_mechanism=KERBEROS,
-            #    sasl_credentials=(True,),  # Use default credentials from ticket cache
-            #    auto_bind=True
-            #)
+            # connection = Connection(
+            #     server,
+            #     authentication=SASL,
+            #     sasl_mechanism=KERBEROS,
+            #     sasl_credentials=(True,),  # Use default credentials from ticket cache
+            #     auto_bind=True
+            # )
         else:
             raise Exception(f"Unsupported operating system: {os_type}")
 

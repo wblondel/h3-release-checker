@@ -116,7 +116,7 @@ class ToolsService:
             while True:
                 try:
                     shutil.move(item, destination)
-                except Exception as e:
+                except Exception:
                     sleep(1)
                 break
 
@@ -126,7 +126,7 @@ class ToolsService:
         while True:
             try:
                 shutil.rmtree(temp_extract_path)
-            except Exception as e:
+            except Exception:
                 sleep(1)
             break
 
