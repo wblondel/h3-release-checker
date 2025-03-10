@@ -19,6 +19,7 @@ from ...core.services.ldap_service import LdapService
 from ...core.services.psrv_service import PsrvService
 from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
+from ...core.enums.jira_custom_field import JiraCustomField
 
 
 def _create_table_from_list_of_dicts(
@@ -246,7 +247,9 @@ def check(
         click.echo("Getting release info from PSRV... ", nl=nl)
 
         r_get_release_psrv = psrv_session.get(
-            url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/{next_release_name_no_prefix}"
+            url=f"{psrv_config.server_url}/"
+                f"api/distribution/release/"
+                f"{distribution}/{next_release_name_no_prefix}"
         )
         r_get_release_psrv.raise_for_status()
         psrv_release_info = r_get_release_psrv.json()
@@ -258,7 +261,9 @@ def check(
         click.echo("Creating dummy CR... ", nl=nl)
 
         r_create_dummy_cr_psrv = psrv_session.post(
-            url=f"{psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{next_release_name_no_prefix}",
+            url=f"{psrv_config.server_url}/"
+                f"api/distribution/changeRequest/"
+                f"{distribution}/{next_release_name_no_prefix}",
             json={
                 "ticketIds": [],
                 "note": "dummy-cr"
@@ -315,7 +320,7 @@ def check(
         if dummy_cr:
             click.echo("Deleting dummy CR... ", nl=nl)
 
-            r_delete_dummy_cr = psrv_session.delete(f"{psrv_config.server_url}{dummy_cr["url"]}")
+            r_delete_dummy_cr = psrv_session.delete(f"{psrv_config.server_url}{dummy_cr['url']}")
             r_delete_dummy_cr.raise_for_status()
 
             click.echo("Done!") if show_done_each_step else None
@@ -388,17 +393,17 @@ def check(
     # </editor-fold>
 
     # <editor-fold desc="Show the change requests as a table">
-    #click.echo()
-    tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
-    tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
-    #click.echo(tbl1)
+    # click.echo()
+    # tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
+    # tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
+    # click.echo(tbl1)
     # </editor-fold>
 
     # <editor-fold desc="Show the outdated packages as a table">
-    #click.echo()
-    tbl2_headers = ["Package ID", "Version", "Latest Version", "Penultimate Version"]
-    tbl2 = _create_table_from_list_of_dicts(outdated_packages, tbl2_headers)
-    #click.echo(tbl2)
+    # click.echo()
+    # tbl2_headers = ["Package ID", "Version", "Latest Version", "Penultimate Version"]
+    # tbl2 = _create_table_from_list_of_dicts(outdated_packages, tbl2_headers)
+    # click.echo(tbl2)
     # </editor-fold>
 
     # <editor-fold desc="Show the tickets information as a table">
@@ -457,8 +462,8 @@ def check(
             h3_invalid_packages_psrv = None
 
         h3_packages_status_jira = (
-                bool(issue.fields.customfield_11303) and
-                not _get_invalid_packages(issue.fields.customfield_11303, known_packages)
+                bool(getattr(issue.fields, JiraCustomField.H3_PACKAGES, None)) and
+                not _get_invalid_packages(getattr(issue.fields, JiraCustomField.H3_PACKAGES), known_packages)
         )
 
         fix_version_status_jira = (
@@ -485,15 +490,15 @@ def check(
             issue.fields.assignee,
             issue.fields.reporter.displayName,
             issue.fields.status,
-            issue.fields.customfield_10800.displayName if issue.fields.customfield_10800 else None,
-            issue.fields.customfield_10306.displayName if issue.fields.customfield_10306 else None,
-            issue.fields.customfield_10903.displayName if issue.fields.customfield_10903 else None,
+            getattr(getattr(issue.fields, JiraCustomField.PRODUCT_OWNER, None), 'displayName', None),
+            getattr(getattr(issue.fields, JiraCustomField.QC_ASSIGNEE, None), 'displayName', None),
+            getattr(getattr(issue.fields, JiraCustomField.CODE_REVIEWER, None), 'displayName', None),
             [v.name for v in issue.fields.fixVersions] if issue.fields.fixVersions else None,
             fix_version_psrv if fix_version_psrv else None,
             fix_version_status_jira,
             fix_version_status_psrv,
-            issue.fields.customfield_11439 if issue.fields.customfield_11439 else None,
-            issue.fields.customfield_11303 if issue.fields.customfield_11303 else None,
+            getattr(issue.fields, JiraCustomField.H3_BUILD, None),
+            getattr(issue.fields, JiraCustomField.H3_PACKAGES, None),
             h3_packages_psrv if h3_packages_psrv else None,
             h3_invalid_packages_psrv,
             h3_packages_status_jira,
@@ -540,9 +545,8 @@ def check(
     #click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
-    # <editor-fold desc="Print status checks summary">
-    #click.echo()
-    click.echo("Preparing the status checks summary... ", nl=nl)
+    # <editor-fold desc="Extracting unready tickets and tickets with invalid packages">
+    click.echo("Extracting unready tickets and tickets with invalid packages... ", nl=nl)
 
     unready_tickets = [
         t.key
@@ -557,22 +561,24 @@ def check(
     ]
 
     click.echo("Done!") if show_done_each_step else None
+    # </editor-fold>
 
-    if False:
-        if tickets_only_in_jira_rel:
-            click.echo(
-                f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
-        if tickets_only_in_psrv_rel:
-            click.echo(
-                f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
-        if psrv_disabled_crs_list:
-            click.echo("/!\\ There are disabled change requests.")
-        if outdated_packages:
-            click.echo("/!\\ There are outdated packages in the dummy CR.")
-        if tickets_with_invalid_pkgs:
-            click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
-        if unready_tickets:
-            click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
+    # <editor-fold desc="Print status checks summary">
+    #click.echo()
+    # if tickets_only_in_jira_rel:
+    #     click.echo(
+    #         f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
+    # if tickets_only_in_psrv_rel:
+    #     click.echo(
+    #         f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
+    # if psrv_disabled_crs_list:
+    #     click.echo("/!\\ There are disabled change requests.")
+    # if outdated_packages:
+    #     click.echo("/!\\ There are outdated packages in the dummy CR.")
+    # if tickets_with_invalid_pkgs:
+    #     click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
+    # if unready_tickets:
+    #     click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
     # </editor-fold>
 
     # <editor-fold desc="Prepare message to send on the Microsoft Teams channel">
@@ -705,6 +711,10 @@ def check(
 
     entities = []
 
+    # For each assignee: get its UPN from Active Directory, add a row to the "tickets by assignee" table,
+    # and add it to the "entities" list.
+    # See https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format
+    # section "Sample Adaptive Card with a mention"
     for assignee, assignee_data in tickets_by_assignee.items():
         # Assignee is None when the ticket is unassigned
         if assignee is None:
@@ -732,6 +742,7 @@ def check(
         except LDAPException:
             click.echo("Unable to get UPN from AD.")
 
+        # Add the mention to the entities list
         entities.append({
             "type": "mention",
             "text": f"<at>{assignee.displayName}</at>",
@@ -741,6 +752,7 @@ def check(
             }
         })
 
+        # Row to be added to the table
         row = {
             "type": "TableRow",
             "cells": [
@@ -951,7 +963,10 @@ def check(
         s.mount('https://', HTTPAdapter(max_retries=retries))
 
         r = s.post(
-            url=f"{config.services.teams.workflow.host}/workflows/{config.services.teams.workflow.id}/triggers/manual/paths/invoke",
+            url=f"{config.services.teams.workflow.host}/"
+                f"workflows/"
+                f"{config.services.teams.workflow.id}/"
+                f"triggers/manual/paths/invoke",
             json=teams_message,
             params={
                 "api-version": config.services.teams.workflow.api_version,
