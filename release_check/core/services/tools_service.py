@@ -346,6 +346,7 @@ class ToolsService:
                         if perms:
                             extracted_path = extract_path / file.filename
                             os.chmod(extracted_path, perms)
+                            os.chmod(extracted_path, stat.S_IWRITE)
 
                     pbar.update(file.file_size)
 
