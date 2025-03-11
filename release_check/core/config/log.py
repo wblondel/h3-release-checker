@@ -16,6 +16,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 log = {
-    'path': Path(getenv('LOG_PATH', 'storage/logs')),
-    'level': getenv('LOG_LEVEL', 'info'),
+    'path': Path(getenv('HRC_LOG_PATH', 'storage/logs')),
+    'level': getenv('HRC_LOG_LEVEL', 'info'),
 }

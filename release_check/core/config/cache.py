@@ -16,6 +16,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 cache = {
-    'path': Path(getenv('CACHE_PATH', 'storage/cache')),
-    'enable': int(getenv('ENABLE_CACHE', 0))
+    'path': Path(getenv('HRC_CACHE_PATH', 'storage/cache')),
+    'enable': int(getenv('HRC_ENABLE_CACHE', 0))
 }
