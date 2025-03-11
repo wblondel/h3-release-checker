@@ -1,31 +1,45 @@
-[tool.poetry]
-name = "h3-releases-auto-follow-up"
-version = "0.1.0"
+[project]
+name = "release-check"
 description = ""
-authors = [
-    "William BLONDEL <william.blondel@horizontrading.io>"
-]
+version = "0.9.0"
 readme = "README.md"
-package-mode = false
+authors = [
+    {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
+]
+requires-python = '>=3.13,<3.14'
+dependencies = [
+    'jira (>=3.8.0,<4.0.0)',
+    'click (>=8.1.8,<9.0.0)',
+    'prettytable (>=3.14.0,<4.0.0)',
+    'python-dotenv (>=1.0.1,<2.0.0)',
+    'tqdm (>=4.67.1,<5.0.0)',
+    'extra-platforms (>=2.0.0,<3.0.0)',
+    'requests (>=2.32.3,<3.0.0)',
+    'psutil (>=7.0.0,<8.0.0)',
+    'beautifulsoup4 (>=4.13.3,<5.0.0)',
+    'ldap3 (>=2.9.1,<3.0.0)',
+    'packaging (>=24.2,<25.0)',
+    'pyasn1 (>=0.6.1,<0.7.0)',
+    'winkerberos (>=0.12.0,<0.13.0)',
+    'cryptography (>=44.0.1,<45.0.0)'
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-msal = "^1.31.1"
+[project.scripts]
+release-check = "release_check.cli:main"
 
 [tool.poetry.group.dev]
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.8.2"
-memray = "^1.15.0"
+ruff = "^0.9.10"
 
 [build-system]
-requires = ["poetry-core"]
+requires = ['poetry-core (>=2.0.0,<3.0.0)']
 build-backend = "poetry.core.masonry.api"
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py313"
 
 [tool.ruff.lint]
 preview = true
