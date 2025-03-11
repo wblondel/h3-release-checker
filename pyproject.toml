@@ -1,12 +1,12 @@
 [project]
 name = "release-check"
 description = ""
-version = "0.9.1"
+version = "1.0.0"
 readme = "README.md"
 authors = [
     {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
 ]
-requires-python = '>=3.13,<3.14'
+requires-python = '>=3.10,<3.11'
 dependencies = [
     'jira (>=3.8.0,<4.0.0)',
     'click (>=8.1.8,<9.0.0)',

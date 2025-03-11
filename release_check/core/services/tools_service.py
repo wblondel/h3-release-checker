@@ -104,11 +104,17 @@ class ToolsService:
         for item in jdk_folder.iterdir():
             destination = target_folder / item.name
 
-            if destination.exists(follow_symlinks=False):
-                if destination.is_dir(follow_symlinks=False):
+            # if destination.exists(follow_symlinks=False):
+            #     if destination.is_dir(follow_symlinks=False):
+            #         shutil.rmtree(destination)
+            #     else:
+            #         os.remove(destination)
+
+            if destination.exists():
+                if destination.is_dir() and not destination.is_symlink():
                     shutil.rmtree(destination)
                 else:
-                    os.remove(destination)
+                    destination.unlink()
 
             # I know this is ugly, but on 2025/02/26, Access Denied 5 errors started appearing,
             # and this is the only workaround I found.
