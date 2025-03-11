@@ -787,6 +787,7 @@ description = "High level interface to SSPI for Kerberos client auth"
 optional = false
 python-versions = ">=3.8"
 groups = ["main"]
+markers = "sys_platform == \"win32\""
 files = [
     {file = "winkerberos-0.12.0-cp310-cp310-win32.whl", hash = "sha256:bb37e91f9959adbeb3c6ae25c828c1d033fa2b1b03176037d7bec0adfbb85b8f"},
     {file = "winkerberos-0.12.0-cp310-cp310-win_amd64.whl", hash = "sha256:e479a498ab1f93bde0c0eb880f2c68378272850db51b978c75e9d73148c44f9c"},
@@ -804,4 +805,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<3.11"
-content-hash = "b1ba7fb4f2eb1c4e8c46fc8fc662fcb7ccdb16dcf2d4d4109eb27c089b475825"
+content-hash = "0c4ef2d6cd9685a3bfb634abd488b9347df5708445cdb436d67b229bd4738888"
