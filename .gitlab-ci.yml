@@ -30,8 +30,6 @@ push_to_registry:
     - docker tag h3-release-checker docker-registry.hsoftware.com:5001/h3-release-checker:latest
     - docker push docker-registry.hsoftware.com:5001/h3-release-checker --all-tags
   rules:
-    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "master"
-      when: on_success
-    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == "master" && $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+.*$/
       when: on_success
     - when: never
