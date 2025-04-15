@@ -1,0 +1,10 @@
+services:
+  app:
+    volumes:
+      - /path/to/app/storage:/app/storage
+      - /path/to/ssh/key/id_rsa:/app/ssh_key:ro
+
+  app-dev:
+    volumes:
+      - /path/to/app/storage:/app/storage
+      - /path/to/ssh/key/id_rsa:/app/ssh_key:ro

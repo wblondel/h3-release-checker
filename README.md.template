@@ -4,12 +4,17 @@
 
 This project provides a Command-Line Interface (CLI) tool designed to automate [the tasks done by the delivery
 manager](https://documentation.pages.hsoftware.com/org-docs/docs/hmm3/HowToDeliverH3/#tasks-done-by-the-delivery-manager).
-It operates in an environment integrated with Jira and [PSRV](https://psrv.pages.hsoftware.com/fmk2-psrv/doc/docs/).
+It operates in an environment integrated with [Jira](https://hsoftware.atlassian.net/ and
+the [PSRV](https://psrv.pages.hsoftware.com/fmk2-psrv/doc/).
+
+In addition to the CLI, this project includes a web frontend that allows users to execute the CLI
+commands through a browser-based interface.
 
 ## Features
 ### Release Management (JIRA + PSRV)
 
-- Sync issues between Jira and PSRV.
+- Sync issues between Jira and the PSRV.
+- Commit the latest ticket information to `hmm-packaging`.
 - Retrieve the latest or specific releases from Jira.
 - Check the release and ticket statuses.
 - Automate the creation of fake Change Requests for validation
@@ -23,11 +28,11 @@ It operates in an environment integrated with Jira and [PSRV](https://psrv.pages
 - Update and manage tools such as:
   - PSRV
   - Java JDK (using Azul's metadata API)
-- Start and stop instances of PSRV
+- Start and stop the PSRV
 
 ### Integration with External Services
 
-- Jira: Seamlessly integrates to fetch tickets and update PSRV releases/tickets
+- Jira: Fetch tickets and update PSRV releases/tickets
 - Microsoft Teams: Automatically generates structured reports and sends them to a Teams channel, tagging relevant stakeholders
 
 ## Getting started
@@ -99,38 +104,39 @@ Commands to manage and verify releases in Jira and PSRV are in the `releases` gr
 ```
 
 ## Architecture Overview
-This project uses the [Click](https://click.palletsprojects.com/en/stable/) package to create a modular CLI.
+This project uses the [Click](https://click.palletsprojects.com/en/stable/) package to create a modular CLI, 
+and [FastAPI](https://fastapi.tiangolo.com/) for the frontend.
 
 ```
-release_check/
-├── __main__.py
-├── cli.py
-├── commands/
-│   ├── releases/
-│   │   ├── check.py
-│   │   └── get_latest.py
-│   └── tools/
-│       ├── start.py
-│       ├── stop.py
-│       └── update.py
-└── core/
-    ├── config/
-    │   ├── cache.py
-    │   ├── filesystem.py
-    │   ├── log.py
-    │   └── services.py
-    ├── enums/
-    │   └── jira_custom_field.py
-    ├── services/
-    │   ├── jira_service.py
-    │   ├── ldap_service.py
-    │   ├── psrv_service.py
-    │   └── tools_service.py
-    └── utils/
-        ├── dotdict.py
-        └── path_helper.py
-```
+.
+└── release_check
+    ├───cli
+    │   ├───commands
+    │   │   ├───debug
+    │   │   ├───releases
+    │   │   └───tools
+    │   └───core
+    │       ├───config
+    │       ├───enums
+    │       ├───services
+    │       └───utils
+    └───web
+        ├───api
+        │   └───v1
+        │       └───endpoints
+        ├───core
+        ├───db
+        ├───frontend
+        │   └───endpoints
+        ├───static
+        ├───tasks
+        └───templates
+ ```
 
+The code related to the CLI is in the `cli` folder,
+and the code related to web part (frontend + API) is in the `web` folder.
+
+### CLI
 The commands are structured into two groups, `releases` and `tools`, located in the `commands` module.
 Each command is in its own file.
 
@@ -144,15 +150,23 @@ The `core` module contains:
 - the `services` module, containing reusable Service classes
 - the `utils` module, containing helper functions
 
-## Deployment
-This project is currently deployed on `dashupgrade`.
+### Frontend and API
+The web part is a simple [FastAPI](https://fastapi.tiangolo.com/) application.
 
-1. Log into the `dashupgrade` server
-2. Switch to the `jiratoolprd` user
-3. Go to the `/home/jiratoolprd/H3-Releases-Auto-Follow-Up` directory
-4. Pull the latest changes from the repository: `git pull`
-5. Make sure the project's environment is in sync with the `poetry.lock` file: `poetry sync`
-6. Make sure your `.env` file is updated based on the `.env.example` file
+SQLite as the DBMS, using [SQLModel](https://sqlmodel.tiangolo.com/) 
+([tutorial](https://fastapi.tiangolo.com/tutorial/sql-databases/)).
 
-Changes to the web interface have
-to be made on [this repository](https://gitlab.hsoftware.com/ingalys-tools/jira-scripts/-/tree/next/devtransfer).
+The templating engine is [Jinja](https://jinja.palletsprojects.com/en/stable/) 
+([tutorial](https://fastapi.tiangolo.com/advanced/templates/)).
+
+## Deployment & update
+This project runs on the `dashupgrade` server.
+
+### Deployment
+1. SSH into `dashupgrade`
+2. Switch user: `su jiratoolprd`
+3. Create a folder for the tool and navigate to it: `mkdir $HOME/h3-releases-auto-follow-up && cd $HOME/h3-releases-auto-follow-up`
+4. Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
+5. Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
+6. Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
+7. Start the service: `docker compose up`

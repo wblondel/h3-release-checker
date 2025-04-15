@@ -212,6 +212,7 @@ celerybeat.pid
 
 # Environments
 .env
+.env.docker
 .venv
 env/
 venv/
@@ -263,4 +264,7 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/pycharm+iml,python
 
 draft/
-release_check/commands/debug
+release_check/cli/commands/debug
+notes.md
+compose.override.yaml
+compose.registry.override.yaml

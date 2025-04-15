@@ -8,8 +8,13 @@
       <excludeFolder url="file://$MODULE_DIR$/.idea/dataSources" />
       <excludeFolder url="file://$MODULE_DIR$/draft" />
     </content>
-    <orderEntry type="jdk" jdkName="Poetry (H3-Releases-Auto-Follow-Up) (2)" jdkType="Python SDK" />
+    <orderEntry type="jdk" jdkName="Poetry (H3-Releases-Auto-Follow-Up) (3)" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="library" name="bootstrap" level="application" />
+    <orderEntry type="library" name="bootstrap-theme" level="application" />
+    <orderEntry type="library" name="jquery" level="application" />
+    <orderEntry type="library" name="htmx.org" level="application" />
+    <orderEntry type="library" name="@picocss/pico" level="application" />
   </component>
   <component name="PackageRequirementsSettings">
     <option name="requirementsPath" value="" />
