@@ -1,0 +1,25 @@
+services:
+  app:
+    build:
+      context: .
+      target: production
+    restart: always
+    ports:
+      - "14080:8000"
+    volumes:
+      - ./.env.docker:/app/.env:ro
+    profiles:
+      - prod
+
+  app-dev:
+    build:
+      context: .
+      target: development
+    restart: always
+    ports:
+      - "14080:8000"
+    volumes:
+      - ./release_check:/app/release_check
+      - ./.env.docker:/app/.env:ro
+    profiles:
+      - dev

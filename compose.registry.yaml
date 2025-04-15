@@ -1,0 +1,8 @@
+services:
+  app:
+    image: docker-registry.hsoftware.com:5001/h3-release-checker:latest
+    restart: always
+    ports:
+      - "14080:8000"
+    volumes:
+      - ./.env.docker:/app/.env:ro
