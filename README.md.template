@@ -112,7 +112,6 @@ and [FastAPI](https://fastapi.tiangolo.com/) for the frontend.
 └── release_check
     ├───cli
     │   ├───commands
-    │   │   ├───debug
     │   │   ├───releases
     │   │   └───tools
     │   └───core

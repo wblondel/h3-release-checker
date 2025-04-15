@@ -3,7 +3,6 @@ from pathlib import Path
 
 import click
 
-from release_check.cli.commands.debug import debug_group
 from release_check.cli.commands.releases import releases_group
 from release_check.cli.commands.tools import tools_group
 from release_check.cli.core.config import config
@@ -66,4 +65,3 @@ def _create_directories():
 
 cli.add_command(releases_group)
 cli.add_command(tools_group)
-cli.add_command(debug_group)
