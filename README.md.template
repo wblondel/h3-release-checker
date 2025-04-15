@@ -23,6 +23,18 @@ commands through a browser-based interface.
   - Outdated packages in releases
   - Incomplete tickets or invalid configurations
 
+### What is checked exactly?
+
+Note that tickets with the tag "INTERNAL" are excluded by this tool.
+
+1. Tickets that are missing in the PSRV release but present in the Jira release
+2. Tickets that are missing in the Jira release but present in the PSRV release
+3. Tickets that have invalid fix version(s)
+4. Disabled change requests
+5. Tickets with invalid H3 packages.
+6. Outdated packages (example: `SHORTSELL 0.16.0 (latest: 0.17.0), GUI 4.22.0 (latest: 4.23.0)`)
+7. Tickets that are not ready (all tickets with statusCategory != 'done')
+
 ### Tool Management
 
 - Update and manage tools such as:
@@ -43,25 +55,32 @@ commands through a browser-based interface.
 
 ### Setup steps
 
-1. Clone the repository:
-
+#### Without Docker
 ```bash
 git clone git@gitlab.hsoftware.com:sysadmin-tools/h3-releases-auto-follow-up.git
 ```
-
-2. Change to the project directory:
 
 ```bash
 cd h3-releases-auto-follow-up
 ```
 
-3. Install the Python dependencies with Poetry:
-
 ```bash
 poetry install
 ```
 
-4. Copy the .env.example file to .env and set up required credentials
+```bash
+cp .env.example .env # and set up required variables
+```
+
+```bash
+cp compose.override.yaml.example compose.override.yaml # and set the correct volume paths.
+```
+
+#### With Docker
+1. Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
+2. Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
+3. Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
+4. Start the service: `docker compose up`
 
 ## Commands
 ### Tools Management

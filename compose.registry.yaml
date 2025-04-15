@@ -1,6 +1,6 @@
 services:
   app:
-    image: docker-registry.hsoftware.com:5000/h3-release-checker:latest
+    image: docker-registry.hsoftware.com:5000/tools/h3-release-checker:latest
     restart: always
     ports:
       - "14080:8000"
