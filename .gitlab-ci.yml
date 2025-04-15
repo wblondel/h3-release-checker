@@ -26,9 +26,9 @@ push_to_registry:
     - build
   script:
     - docker load -i docker-cache/image.tar
-    - docker tag h3-release-checker docker-registry.hsoftware.com:5001/h3-release-checker:${CI_COMMIT_TAG}
-    - docker tag h3-release-checker docker-registry.hsoftware.com:5001/h3-release-checker:latest
-    - docker push docker-registry.hsoftware.com:5001/h3-release-checker --all-tags
+    - docker tag h3-release-checker ${DOCKER_REGISTRY}/h3-release-checker:${CI_COMMIT_TAG}
+    - docker tag h3-release-checker ${DOCKER_REGISTRY}/h3-release-checker:latest
+    - docker push ${DOCKER_REGISTRY}/h3-release-checker --all-tags
   only:
     variables:
       - $CI_COMMIT_TAG =~ /^v\d+.\d+.\d+-?.*$/
