@@ -73,7 +73,26 @@ cp .env.example .env # and set up required variables
 ```
 
 ```bash
+mkdir storage
+```
+
+```bash
+mkdir jgit_home
+```
+
+```bash
+mkdir ssh
+ssh-keyscan -H "gitlab.hsoftware.com" > ssh/known_hosts
+chmod 700 ssh
+chmod 644 ssh/known_hosts
+```
+
+```bash
 cp compose.override.yaml.example compose.override.yaml # and set the correct volume paths.
+```
+
+```bash
+UID=${UID} GID=${GID} docker compose up
 ```
 
 #### With Docker
