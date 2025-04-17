@@ -77,10 +77,23 @@ cp compose.override.yaml.example compose.override.yaml # and set the correct vol
 ```
 
 #### With Docker
-1. Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
-2. Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
-3. Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
-4. Start the service: `docker compose up`
+Create a `storage` folder and a `jgit_home` folder.
+
+Create an `ssh` directory and generate a `known_hosts` file containing our Gitlab hashes:
+```
+mkdir -p ssh
+ssh-keyscan -H "gitlab.hsoftware.com" > ssh/known_hosts
+chmod 700 ssh
+chmod 644 ssh/known_hosts
+```
+
+Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
+
+Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
+
+Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
+
+Start the service: `UID=${UID} GID=${GID} docker compose up`
 
 ## Commands
 ### Tools Management
@@ -181,10 +194,26 @@ The templating engine is [Jinja](https://jinja.palletsprojects.com/en/stable/)
 This project runs on the `dashupgrade` server.
 
 ### Deployment
-1. SSH into `dashupgrade`
-2. Switch user: `su jiratoolprd`
-3. Create a folder for the tool and navigate to it: `mkdir $HOME/h3-releases-auto-follow-up && cd $HOME/h3-releases-auto-follow-up`
-4. Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
-5. Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
-6. Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
-7. Start the service: `docker compose up`
+SSH into `dashupgrade`
+
+Switch user: `su jiratoolprd`
+
+Create a folder for the tool and navigate to it: `mkdir $HOME/h3-releases-auto-follow-up && cd $HOME/h3-releases-auto-follow-up`
+
+Create a `storage` folder and a `jgit_home` folder.
+
+Create an `ssh` directory and generate a `known_hosts` file containing our Gitlab hashes:
+```
+mkdir -p ssh
+ssh-keyscan -H "gitlab.hsoftware.com" > ssh/known_hosts
+chmod 700 ssh
+chmod 644 ssh/known_hosts
+```
+
+Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
+
+Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
+
+Verify environment: Check that your `.env.docker` file contains all required variables from `.env.example`
+
+Start the service: `docker compose up`
