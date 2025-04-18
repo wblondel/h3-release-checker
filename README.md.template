@@ -130,7 +130,15 @@ Make sure you connected to our Gitlab server at least once on your host machine,
 
 7. Start the frontend: 
    ```bash
-   docker compose up
+   docker compose --profile dev up -d # for dev image with hot reloading
+   ```
+   or
+   ```bash
+   docker compose --profile prod up -d # for minimal prod image
+   ```
+   or, using the image from the registry:
+   ```bash
+   docker compose -f compose.registry.yaml -f compose.registry.override.yaml up -d
    ```
 
 ## Commands
@@ -208,8 +216,13 @@ This project runs on the `dashupgrade` server.
    mkdir $HOME/h3-releases-auto-follow-up && cd $HOME/h3-releases-auto-follow-up
    ```
 
-4. Follow steps 2 to 7 of "Local Development Setup (with Docker)", copying the Docker compose files from the repository.
+4. Follow steps 2 to 6 of "Local Development Setup (with Docker)", 
+   using only the `compose.registry.yaml` and `compose.registry.override.yaml` files from the repository.
 
+5. Start the frontend:
+   ```bash
+   docker compose up -d
+   ```
 
 ## Additional Information
 
