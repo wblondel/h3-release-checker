@@ -93,6 +93,13 @@ chmod 700 ssh
 chmod 644 ssh/known_hosts
 ```
 
+Create a `.gitconfig` file to configure the Git name and email:
+```
+[user]
+    name = H3 Release Checker
+    email = h3-rel-checker@horizontrading.local
+```
+
 Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
 
 Create a `compose.override.yaml` file like the `compose.registry.override.yaml` file in this repository and set the correct volume paths
@@ -284,6 +291,13 @@ mkdir -p ssh
 ssh-keyscan -H "gitlab.hsoftware.com" > ssh/known_hosts
 chmod 700 ssh
 chmod 644 ssh/known_hosts
+```
+
+Create a `.gitconfig` file to configure the Git name and email:
+```
+[user]
+    name = H3 Release Checker
+    email = h3-rel-checker@horizontrading.local
 ```
 
 Create a `compose.yaml` file like the `compose.registry.yaml` file in this repository
