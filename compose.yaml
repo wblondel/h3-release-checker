@@ -4,7 +4,6 @@ services:
       context: .
       target: production
     restart: always
-    user: "${UID}:${GID}"
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
@@ -20,7 +19,6 @@ services:
       context: .
       target: development
     restart: always
-    user: "${UID}:${GID}"
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser

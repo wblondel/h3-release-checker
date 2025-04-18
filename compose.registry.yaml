@@ -2,7 +2,6 @@ services:
   app:
     image: docker-registry.hsoftware.com:5000/tools/h3-release-checker:latest
     restart: always
-    user: "${UID}:${GID}"
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser

@@ -1,5 +1,6 @@
 services:
   app:
+    user: 1001:1001
     volumes:
       - /myproject/data/storage:/app/storage
       - /myproject/data/id_rsa:/app/ssh_key:ro
@@ -8,6 +9,7 @@ services:
       - /myproject/data/jgit_home:/home/appuser/.config/jgit:rw
 
   app-dev:
+    user: 1001:1001
     volumes:
       - /myproject/data/storage:/app/storage
       - /myproject/data/id_rsa:/app/ssh_key:ro
