@@ -621,7 +621,7 @@ def check(
 
     card_data = {
         "title": f"Release Report {next_release.name}",
-        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')}. "
+        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')} UTC. "
                        f"All Internal tickets were ignored.",
         "project": {
             "name": "ET",
