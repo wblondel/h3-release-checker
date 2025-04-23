@@ -1,7 +1,7 @@
 [project]
 name = "release-check"
 description = "A CLI tool designed to automate the tasks done by the delivery manager, with a web frontend. It operates in an environment integrated with Jira and PSRV."
-version = "2.1.0"
+version = "2.1.1"
 readme = "README.md"
 authors = [
     {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
@@ -37,7 +37,7 @@ release-check = "release_check.cli.cli:main"
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.11.4"
+ruff = "^0.11.6"
 pyclean = "^3.1.0"
 
 [build-system]
