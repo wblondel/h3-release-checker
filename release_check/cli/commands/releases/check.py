@@ -957,6 +957,11 @@ def check(
                     "type": "AdaptiveCard",
                     "body": [
                         {
+                            "type": "TextBlock",
+                            "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
+                            "wrap": "true"
+                        },
+                        {
                             "type": "Table",
                             "columns": [
                                 {
