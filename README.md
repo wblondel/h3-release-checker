@@ -119,7 +119,7 @@ Make sure you connected to our Gitlab server at least once on your host machine,
 5. Configure Docker Compose:
    ```bash
    cp compose.override.yaml.example compose.override.yaml
-   cp docker.registry.override.yaml.example compose.registry.override.yaml
+   cp compose.registry.override.yaml.example compose.registry.override.yaml
    # Edit both files with appropriate volume paths and UID/GID.
    ```
 
