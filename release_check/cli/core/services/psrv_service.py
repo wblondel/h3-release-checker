@@ -60,6 +60,7 @@ class PsrvService:
         command = [
             java_path_resolved,
             '-DredirectOutput=false',
+            '-Dfile.encoding=UTF-8',
             # '-Ddebug=true',
             '-jar', psrv_path_resolved,
             '-shallowClone', 'true', # default is true
