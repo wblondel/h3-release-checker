@@ -681,7 +681,6 @@ def check(
 
         if assignee not in tickets_by_assignee:
             tickets_by_assignee[assignee] = {
-                "qc_assignees": [],
                 "missing_psrv": [],
                 "missing_jira": [],
                 "invalid_fix_versions": [],
@@ -690,38 +689,26 @@ def check(
                 "unready": [],
             }
 
-        include_qc = False
-
         # si ticket_id est dans liste de tickets à problèmes...
         if ticket_id in tickets_only_in_jira_rel:
             tickets_by_assignee[assignee]["missing_psrv"].append(ticket_id)
-            include_qc = True
 
         if ticket_id in tickets_only_in_psrv_rel:
             tickets_by_assignee[assignee]["missing_jira"].append(ticket_id)
-            include_qc = True
 
         if ticket_id in invalid_fix_versions_jira or ticket_id in invalid_fix_versions_psrv:
             tickets_by_assignee[assignee]["invalid_fix_versions"].append(ticket_id)
-            include_qc = True
 
         if has_disabled_cr:
             tickets_by_assignee[assignee]["disabled_change_requests"].append(ticket_id)
-            include_qc = True
 
         if ticket_id in tickets_with_invalid_pkgs:
             tickets_by_assignee[assignee]["invalid_h3_packages"].append(ticket_id)
-            include_qc = True
 
         if ticket_id in unready_tickets:
             tickets_by_assignee[assignee]["unready"].append(ticket_id)
-            include_qc = True
 
-        if include_qc:
-            if ticket[5]:
-                tickets_by_assignee[assignee]["qc_assignees"].append(ticket[5])
-
-    tickets_by_assignee_headers = ["User", "QC", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs",
+    tickets_by_assignee_headers = ["User", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs",
                                    "Invalid H3 Pkgs", "Unready"]
     tickets_by_assignee_rows = [{
         "type": "TableRow",
@@ -803,17 +790,6 @@ def check(
                         {
                             "type": "TextBlock",
                             "text": assignee.displayName,
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": ', '.join(assignee_data["qc_assignees"]),
                             "wrap": "true"
                         }
                     ],
