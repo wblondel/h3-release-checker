@@ -1,7 +1,7 @@
 [project]
 name = "release-check"
 description = "A CLI tool designed to automate the tasks done by the delivery manager, with a web frontend. It operates in an environment integrated with Jira and PSRV."
-version = "2.2.0"
+version = "2.2.1"
 readme = "README.md"
 authors = [
     {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
