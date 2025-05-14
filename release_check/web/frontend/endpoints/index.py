@@ -12,7 +12,7 @@ from ...deps import SessionDep
 try:
     package_version = importlib.metadata.version("release-check")
 except Exception:
-    package_version = "N/A"
+    package_version = ""
 
 home_router = APIRouter(
     tags=['index'],
