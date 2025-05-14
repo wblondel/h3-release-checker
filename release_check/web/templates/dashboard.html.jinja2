@@ -1,28 +1,6 @@
 {% extends "layout.html.jinja2" %}
 {% block content %}
 
-{#{% with messages = get_flashed_messages(with_categories=true) %}#}
-{#{% if messages %}#}
-{#{% for category, message in messages %}#}
-{#<div class="alert alert-{{ category }}"#}
-{#     role="alert"#}
-{#>#}
-{#    <button type="button"#}
-{#            class="close"#}
-{#            data-dismiss="alert"#}
-{#            aria-label="Close"#}
-{#    >#}
-{#                        <span aria-hidden="true">#}
-{#                            &times;#}
-{#                        </span>#}
-{#    </button>#}
-{##}
-{#    {{ message }}#}
-{#</div>#}
-{#{% endfor %}#}
-{#{% endif %}#}
-{#{% endwith %}#}
-
 <section>
     <div id="progress-container">
         <progress id="progress-bar" value="0" max="100"></progress>
@@ -97,7 +75,7 @@
         </fieldset>
 
         <fieldset>
-            <legend>Pre-check actions:</legend>
+            <legend>Pre-check actions</legend>
 
             <input type="checkbox" name="update_tools" id="update_tools" checked>
             <label for="update_tools">Update tools</label>
@@ -110,6 +88,23 @@
 
             <input type="checkbox" name="push_commit" id="push_commit" checked>
             <label for="push_commit">Push commit</label>
+        </fieldset>
+
+        <fieldset>
+            Reply to
+            <label>
+                <input type="text"
+                       name="reply_to_message_id"
+                       id="reply_to_message_id"
+                       placeholder="Message ID"
+                       value=""
+                       aria-describedby="message_id_help"
+                />
+                <small id="message_id_help">
+                    Message ID to reply to (e.g., 0011223456789).
+                    You can paste the full URL of the message.
+                </small>
+            </label>
         </fieldset>
 
         <button type="submit"

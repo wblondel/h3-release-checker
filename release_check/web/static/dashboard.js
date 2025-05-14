@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
     );
     const allButtons = document.querySelectorAll('button[type="submit"]');
     const taskOutputText = document.getElementById('task-output-text');
+    const replyToMessageIdInput = document.getElementById('reply_to_message_id');
 
     // Forms
     const releaseCheckForm = document.getElementById('form-release-check');
@@ -276,6 +277,11 @@ document.addEventListener('DOMContentLoaded', function () {
             jsonDataToSend.args.push('--no-push-commit');
         }
 
+        if (formDataObject.hasOwnProperty('reply_to_message_id')) {
+            jsonDataToSend.args.push('--reply-to-message-id');
+            jsonDataToSend.args.push(formDataObject.reply_to_message_id);
+        }
+
         await new Promise(r => setTimeout(r, 100));
 
         fetch('/v1/tasks/', {
@@ -447,7 +453,7 @@ document.addEventListener('DOMContentLoaded', function () {
     releaseCheckForm.addEventListener('submit', (event) => {
         event.preventDefault();
         handleReleaseCheckSubmit();
-    })
+    });
 
     dangerZoneForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -457,5 +463,38 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (event.submitter.name === "restart_server") {
             handleRestartServerSubmit(event.submitter);
         }
-    })
+    });
+
+    replyToMessageIdInput.addEventListener("paste", (event) => {
+        event.preventDefault();
+
+        let paste = (event.clipboardData || window.clipboardData).getData("text");
+        let processedValue = paste;
+
+        try {
+            const url = new URL(paste);
+
+            if (url.hostname === 'teams.microsoft.com') {
+                const params = new URLSearchParams(url.search);
+                const parentMessageId = params.get('parentMessageId');
+
+                if (parentMessageId) {
+                    processedValue = parentMessageId;
+                }
+            }
+        } catch (e) {
+            processedValue = paste;
+        }
+
+        const input = event.target;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+
+        input.value = input.value.substring(0, start) +
+            processedValue +
+            input.value.substring(end);
+
+        // Move the cursor to the end of pasted text
+        input.selectionStart = input.selectionEnd = start + processedValue.length;
+    });
 });

@@ -55,6 +55,7 @@ def _create_table_from_list_of_dicts(
               help="Resync all tickets before doing the checks.")
 @click.option("--push-commit/--no-push-commit", show_default=True, default=False,
               help="Push the 'Refresh tickets' commit after synchronization.")
+@click.option('--reply-to-message-id', help="ID of the Teams Channel Message ID to reply to.")
 @click.option("--show-done-each-step/--no-show-done-each-step", show_default=True, default=False,
               help="On each step, write 'Done!' at the end of line when done.")
 def check(
@@ -67,6 +68,7 @@ def check(
         update_tools: bool,
         resync_tickets: bool,
         push_commit: bool,
+        reply_to_message_id: str,
         show_done_each_step: bool,
 ):
     """Check release."""
@@ -978,6 +980,22 @@ def check(
                     "version": "1.5",
                 }
             },
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": "null",
+                "content": {
+                    "type": "AdaptiveCard",
+                    "body": [
+                        {
+                            "type": "TextBlock",
+                            "text": f"{ reply_to_message_id }",
+                            "wrap": "true"
+                        },
+                    ],
+                    "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
+                    "version": "1.5",
+                }
+            },
         ]
     }
     click.echo("Done!") if show_done_each_step else None
@@ -985,6 +1003,8 @@ def check(
 
     # <editor-fold desc="Send the message on the Teams channel">
     click.echo("Sending the message on the Teams channel... ", nl=nl)
+    click.echo(f"Replying to message ID {reply_to_message_id}... ", nl=nl)
+
     with requests.Session() as s:
         retries = Retry(
             total=5,

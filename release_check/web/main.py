@@ -15,6 +15,10 @@ TASK_TTL = 60  # 1 minute in seconds
 BASE_PATH = Path(__file__).resolve().parent
 
 
+class StaticFilesWithoutCaching(StaticFiles):
+    def is_not_modified(self, *args, **kwargs) -> bool:
+        return super().is_not_modified(*args, **kwargs) and False
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup code
@@ -32,7 +36,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
-app.mount("/static", StaticFiles(directory=str(BASE_PATH / "static")), name="static")
+app.mount("/static", StaticFilesWithoutCaching(directory=str(BASE_PATH / "static")), name="static")
 app.state.templates = Jinja2Templates(directory=str(BASE_PATH / "templates"))
 app.include_router(v1_router)
 app.include_router(frontend_router)
