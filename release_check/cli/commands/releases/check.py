@@ -644,17 +644,14 @@ def check(
                 "title": "Tickets missing in PSRV",
                 "value": f"{len(tickets_only_in_jira_rel)}",
             },
+            # @see https://hsoftware.atlassian.net/browse/ET-39439
+            # {
+            #     "title": "Tickets missing in Jira",
+            #     "value": f"{len(tickets_only_in_psrv_rel)}",
+            # },
             {
-                "title": "Tickets missing in Jira",
-                "value": f"{len(tickets_only_in_psrv_rel)}",
-            },
-            {
-                "title": "Invalid FV (PSRV)",
-                "value": f"{len(invalid_fix_versions_psrv)}",
-            },
-            {
-                "title": "Invalid FV (Jira)",
-                "value": f"{len(invalid_fix_versions_jira)}",
+                "title": "Invalid FV",
+                "value": f"{len(list(set(invalid_fix_versions_psrv + invalid_fix_versions_jira)))}",
             },
             {
                 "title": "Disabled CRs",
@@ -710,7 +707,7 @@ def check(
         if ticket_id in unready_tickets:
             tickets_by_assignee[assignee]["unready"].append(ticket_id)
 
-    tickets_by_assignee_headers = ["User", "Missing PSRV", "Missing Jira", "Invalid FV", "Disabled CRs",
+    tickets_by_assignee_headers = ["User", "Missing PSRV", "Invalid FV", "Disabled CRs",
                                    "Invalid H3 Pkgs", "Unready"]
     tickets_by_assignee_rows = [{
         "type": "TableRow",
@@ -813,18 +810,8 @@ def check(
                     "items": [
                         {
                             "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["missing_jira"]),
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["invalid_fix_versions"]),
+                            # @see https://hsoftware.atlassian.net/browse/ET-39439
+                            "text": _tickets_list_to_formatted_string(list(set(assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"]))),
                             "wrap": "true"
                         }
                     ],
