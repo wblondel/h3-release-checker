@@ -55,7 +55,7 @@ def _create_table_from_list_of_dicts(
               help="Resync all tickets before doing the checks.")
 @click.option("--push-commit/--no-push-commit", show_default=True, default=False,
               help="Push the 'Refresh tickets' commit after synchronization.")
-@click.option('--reply-to-message-id', help="ID of the Teams Channel Message ID to reply to.")
+@click.option('--reply-to-message-id', help="ID of the Teams Channel Message ID to reply to.", default="")
 @click.option("--show-done-each-step/--no-show-done-each-step", show_default=True, default=False,
               help="On each step, write 'Done!' at the end of line when done.")
 def check(
