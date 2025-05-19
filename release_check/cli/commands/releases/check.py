@@ -942,6 +942,11 @@ def check(
                             "type": "Action.OpenUrl",
                             "title": "Open dashboard",
                             "url": config.services.dashboard.url,
+                        },
+                        {
+                            "type": "Action.OpenUrl",
+                            "title": "Help",
+                            "url": config.services.dashboard.help_url,
                         }
                     ],
                     "msteams": {
@@ -1003,7 +1008,6 @@ def check(
 
     # <editor-fold desc="Send the message on the Teams channel">
     click.echo("Sending the message on the Teams channel... ", nl=nl)
-    click.echo(f"Replying to message ID {reply_to_message_id}... ", nl=nl)
 
     with requests.Session() as s:
         retries = Retry(

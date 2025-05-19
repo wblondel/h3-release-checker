@@ -70,5 +70,6 @@ services = {
     },
     'dashboard': {
         'url': getenv('DASHBOARD_URL'),
+        'help_url': getenv('DASHBOARD_HELP_URL'),
     }
 }
