@@ -1,5 +1,5 @@
 default:
-  image: docker:28.0.4
+  image: docker:28.2.2
   before_script:
     - docker info
 
