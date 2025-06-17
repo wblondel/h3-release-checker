@@ -134,7 +134,7 @@ def check(
     jira_release_tickets = jira.get_issues_in_release(
         project_key=project_key,
         release=next_release,
-        exclude_internal=True,
+        exclude_internal=False,
     )
 
     click.echo("Done!") if show_done_each_step else None
@@ -365,9 +365,9 @@ def check(
 
     # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
     click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=nl)
-    # I know I could just take the psrv_release_info["ticketsIds"] list,
-    # but I need to exclude tickets that have the INTERNAL release notes tag
-    tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
+    tickets_from_psrv_release = psrv_release_info["ticketsIds"]
+    # if you need to exclude tickets that have the INTERNAL release notes tag:
+    # tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
     click.echo("Done!") if show_done_each_step else None
 
     click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")
@@ -623,8 +623,7 @@ def check(
 
     card_data = {
         "title": f"Release Report {next_release.name}",
-        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')} UTC. "
-                       f"All Internal tickets were ignored.",
+        "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')} UTC.",
         "project": {
             "name": "ET",
             "avatar": data_uri,
