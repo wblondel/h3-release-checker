@@ -365,7 +365,7 @@ def check(
 
     # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
     click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=nl)
-    tickets_from_psrv_release = psrv_release_info["ticketsIds"]
+    tickets_from_psrv_release = psrv_release_info["ticketIds"]
     # if you need to exclude tickets that have the INTERNAL release notes tag:
     # tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
     click.echo("Done!") if show_done_each_step else None
