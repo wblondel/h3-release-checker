@@ -16,6 +16,8 @@ Environment Variables:
     TEAMS_WORKFLOW_API_VERSION: Teams API version.
     TEAMS_WORKFLOW_ID: ID of the Teams Workflow.
     TEAMS_WORKFLOW_SIGNATURE: Signature of the Teams Workflow.
+    LUCCA_HOST: Host of our Lucca instance.
+    LUCCA_API_TOKEN: API token to access our Lucca instance.
     PSRV_SERVER_URL: URL of the PSRV instance.
     PSRV_HTTP_PORT: HTTP port of the PSRV instance.
     PSRV_AGENT_PORT: Agent port of the PSRV instance.
@@ -53,6 +55,10 @@ services = {
             'signature': getenv('TEAMS_WORKFLOW_SIGNATURE'),
         }
     },
+    'lucca': {
+        'host': getenv('LUCCA_HOST'),
+        'api_key': getenv('LUCCA_API_KEY'),
+    },
     'psrv': {
         'server_url': getenv('PSRV_SERVER_URL'),
         'http_port': getenv('PSRV_HTTP_PORT'),
@@ -60,7 +66,6 @@ services = {
         'websocket_port': getenv('PSRV_WEBSOCKET_PORT'),
         'env': getenv('PSRV_ENV'),
         'ssh_private_key': getenv('PSRV_SSH_PRIVATE_KEY'),
-        # 'ssh_private_key_content': pathlib.Path(getenv('PSRV_SSH_PRIVATE_KEY')).read_text(),
         'setup': getenv('PSRV_SETUP'),
         'artifactory_host': getenv('PSRV_ARTIFACTORY_HOST'),
         'packaging_repository': getenv('PSRV_PACKAGING_REPOSITORY'),

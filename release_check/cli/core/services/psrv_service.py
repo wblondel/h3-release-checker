@@ -63,7 +63,7 @@ class PsrvService:
             '-Dfile.encoding=UTF-8',
             # '-Ddebug=true',
             '-jar', psrv_path_resolved,
-            '-shallowClone', 'true', # default is true
+            '-shallowClone', 'true',  # default is true
             '-serverUrl', self.server_url,
             '-httpPort', str(self.http_port),
             '-agentPort', str(self.agent_port),

@@ -10,6 +10,7 @@ import requests
 from click import ClickException
 from jira import JIRAError
 from ldap3.core.exceptions import LDAPException
+from lucca import LuccaCalendar
 from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
 
@@ -20,23 +21,6 @@ from ...core.services.ldap_service import LdapService
 from ...core.services.psrv_service import PsrvService
 from ...core.services.tools_service import ToolsService
 from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
-
-
-def _create_table_from_list_of_dicts(
-        list_of_dicts: list[dict],
-        headers: Optional[list] = None
-) -> PrettyTable:
-    table = PrettyTable()
-
-    if not headers and not list_of_dicts:
-        return table
-
-    table.field_names = headers if headers else list_of_dicts[0].keys()
-
-    for item in list_of_dicts:
-        table.add_row(list(item.values()))
-
-    return table
 
 
 @click.command()
@@ -728,6 +712,11 @@ def check(
     entities = []
     tagged_people_text_block = ""
 
+    # Get Lucca users. This will be useful when checking whether employees are on leave.
+    with LuccaCalendar(host=config.services.lucca.host, token=config.services.lucca.api_token) as calendar:
+        today_date = datetime.date.today()
+        absences = calendar.retrieve_between(today_date, today_date)
+
     # For each assignee: get its UPN from Active Directory, add a row to the "tickets by assignee" table,
     # and add it to the "entities" list.
     # See https://learn.microsoft.com/en-us/microsoftteams/platform/task-modules-and-cards/cards/cards-format
@@ -748,109 +737,48 @@ def check(
             use_ssl=config.services.ldap.use_ssl,
         )
 
-        upn = None
         try:
-            search_result = ldap.get_users_by_email(assignee.emailAddress)
-            first_user = search_result[0] if search_result else None
-            if first_user:
-                upn = first_user["userPrincipalName"]
-            else:
+            assignee_upn = _get_upn_from_email(assignee.emailAddress, ldap)
+
+            if not assignee_upn:
                 click.echo(f"No user was found on the AD for email {assignee.emailAddress}.")
         except LDAPException:
-            click.echo("Unable to get UPN from AD.")
+            assignee_upn = None
+            click.echo("Unable to get Assignee UPN from AD.")
 
         # Add the mention to the entity list
-        if tagged_people_text_block:
-            tagged_people_text_block += ", "
+        if assignee_upn:
+            username = assignee_upn.split("@")[0]
 
-        if upn:
-            entity = {
-                "type": "mention",
-                "text": f"<at>{assignee.displayName}</at>",
-                "mentioned": {
-                    "id": upn,
-                    "name": assignee.displayName
-                }
-            }
+            if username in absences:
+                click.echo(f"User {username} is absent today.")
 
-            entities.append(entity)
-            tagged_people_text_block += f"{entity['text']}"
+                for ticket_numbers in assignee_data.values():
+                    for ticket_number in ticket_numbers:
+                        t = next((t for t in jira_release_tickets if t.key == ticket_number), None)
+
+                        if t:
+                            click.echo(f"Ticket {t.key}:")
+                            qc_assignee = getattr(t.fields, JiraCustomField.QC_ASSIGNEE, None)
+                            code_reviewer = getattr(t.fields, JiraCustomField.CODE_REVIEWER, None)
+
+                            tagged_people_text_block = _process_ticket_reviewer(
+                                qc_assignee, entities, tagged_people_text_block, ldap
+                            )
+
+                            tagged_people_text_block = _process_ticket_reviewer(
+                                code_reviewer, entities, tagged_people_text_block, ldap
+                            )
+            else:
+                entity = _create_mention_entity(assignee.displayName, assignee_upn)
+                tagged_people_text_block = _add_entity_to_tagged_people(entity, entities, tagged_people_text_block)
         else:
-            tagged_people_text_block += f"{assignee.displayName}"
+            tagged_people_text_block = _add_display_name_to_tagged_people(
+                assignee.displayName, tagged_people_text_block
+            )
 
         # Row to be added to the table
-        row = {
-            "type": "TableRow",
-            "cells": [
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": assignee.displayName,
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
-                            "wrap": "true",
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            # @see https://hsoftware.atlassian.net/browse/ET-39439
-                            "text": _tickets_list_to_formatted_string(list(set(assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"]))),
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": _tickets_list_to_formatted_string(assignee_data["unready"]),
-                            "wrap": "true"
-                        }
-                    ],
-                    "style": "accent"
-                }
-            ]
-        }
+        row = _create_table_row(assignee, assignee_data)
         tickets_by_assignee_rows.append(row)
 
     teams_message = {
@@ -1047,3 +975,158 @@ def _tickets_list_to_formatted_string(ticket_ids, with_link=False):
             for ticket_id in ticket_ids
         ]
     ) if ticket_ids else ""
+
+
+def _entity_already_exists(entities, new_entity):
+    """Check if an entity with the same mentioned ID already exists in the list."""
+    return any(
+        entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id")
+        for entity in entities
+    )
+
+
+def _create_mention_entity(display_name: str, upn: str) -> dict:
+    """Create a mention entity for Teams messaging."""
+    return {
+        "type": "mention",
+        "text": f"<at>{display_name}</at>",
+        "mentioned": {
+            "id": upn,
+            "name": display_name,
+        }
+    }
+
+
+def _add_entity_to_tagged_people(entity: dict, entities: list, tagged_people_text_block: str) -> str:
+    """Add entity to the tagged people list if it doesn't already exist."""
+    if not _entity_already_exists(entities, entity):
+        if tagged_people_text_block:
+            tagged_people_text_block += ", "
+
+        entities.append(entity)
+        tagged_people_text_block += f"{entity['text']}"
+
+    return tagged_people_text_block
+
+
+def _add_display_name_to_tagged_people(display_name: str, tagged_people_text_block: str) -> str:
+    """Add display name to tagged people text block if not already present."""
+    if display_name not in tagged_people_text_block:
+        if tagged_people_text_block:
+            tagged_people_text_block += ", "
+        tagged_people_text_block += display_name
+    return tagged_people_text_block
+
+
+def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block: str, ldap) -> str:
+    """Process QC assignee or code reviewer for a ticket."""
+    if not reviewer:
+        return tagged_people_text_block
+
+    try:
+        reviewer_upn = _get_upn_from_email(reviewer.emailAddress, ldap)
+        if reviewer_upn:
+            entity = _create_mention_entity(reviewer.displayName, reviewer_upn)
+            tagged_people_text_block = _add_entity_to_tagged_people(entity, entities, tagged_people_text_block)
+        else:
+            click.echo(f"No user was found on the AD for email {reviewer.emailAddress}.")
+            tagged_people_text_block = _add_display_name_to_tagged_people(
+                reviewer.displayName, tagged_people_text_block
+            )
+    except LDAPException:
+        click.echo("Unable to get UPN from AD.")
+
+    return tagged_people_text_block
+
+
+def _create_table_row(assignee, assignee_data) -> dict:
+    """Create a table row for the assignee data."""
+    return {
+        "type": "TableRow",
+        "cells": [
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": assignee.displayName, "wrap": "true"
+                }],
+                "style": "accent"
+            },
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": _tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
+                    "wrap": "true"
+                }],
+                "style": "accent"
+            },
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": _tickets_list_to_formatted_string(list(set(
+                        assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"]
+                    ))),
+                    "wrap": "true"
+                }],
+                "style": "accent"
+            },
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": _tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
+                    "wrap": "true"
+                }],
+                "style": "accent"
+            },
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": _tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
+                    "wrap": "true"
+                }],
+                "style": "accent"
+            },
+            {
+                "type": "TableCell",
+                "items": [{
+                    "type": "TextBlock",
+                    "text": _tickets_list_to_formatted_string(assignee_data["unready"]),
+                    "wrap": "true"
+                }],
+                "style": "accent"
+            }
+        ]
+    }
+
+
+def _create_table_from_list_of_dicts(
+        list_of_dicts: list[dict],
+        headers: Optional[list] = None
+) -> PrettyTable:
+    table = PrettyTable()
+
+    if not headers and not list_of_dicts:
+        return table
+
+    table.field_names = headers if headers else list_of_dicts[0].keys()
+
+    for item in list_of_dicts:
+        table.add_row(list(item.values()))
+
+    return table
+
+
+def _get_upn_from_email(email_address, ldap_service):
+    upn = None
+
+    search_result = ldap_service.get_users_by_email(email_address)
+    first_user = search_result[0] if search_result else None
+
+    if first_user:
+        upn = first_user["userPrincipalName"]
+
+    return upn

@@ -19,6 +19,7 @@ class StaticFilesWithoutCaching(StaticFiles):
     def is_not_modified(self, *args, **kwargs) -> bool:
         return super().is_not_modified(*args, **kwargs) and False
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup code
