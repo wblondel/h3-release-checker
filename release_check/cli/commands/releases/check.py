@@ -713,7 +713,7 @@ def check(
     tagged_people_text_block = ""
 
     # Get Lucca users. This will be useful when checking whether employees are on leave.
-    with LuccaCalendar(host=config.services.lucca.host, token=config.services.lucca.api_token) as calendar:
+    with LuccaCalendar(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
         today_date = datetime.date.today()
         absences = calendar.retrieve_between(today_date, today_date)
 
