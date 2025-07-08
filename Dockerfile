@@ -4,7 +4,7 @@
 ###############
 # python-base #
 ###############
-FROM python:3.13-slim AS python-base
+FROM python:3.13.5-slim AS python-base
 
 # ensures that the Python output streams are sent straight to the terminal
 ENV PYTHONUNBUFFERED=1 \
