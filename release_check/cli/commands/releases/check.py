@@ -935,7 +935,7 @@ def check(
 
         r = s.post(
             url=f"{config.services.teams.workflow.host}/"
-                f"workflows/"
+                f"powerautomate/automations/direct/workflows/"
                 f"{config.services.teams.workflow.id}/"
                 f"triggers/manual/paths/invoke",
             json=teams_message,
