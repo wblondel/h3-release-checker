@@ -4,8 +4,20 @@ default:
     - docker info
 
 stages:
+  - security-scan
   - build
   - push
+
+run_aikido_selfscanner:
+  stage: security-scan
+  image:
+    name: aikidosecurity/local-scanner:latest
+    entrypoint: [""]
+  script:
+    - aikido-local-scanner scan ./ --apikey $AIKIDO_LOCAL_SCANNER_TOKEN --repositoryname $CI_PROJECT_NAME --branchname $CI_COMMIT_REF_NAME
+  before_script: []  # Override default before_script since we don't need docker info here
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
 
 build:
   stage: build
