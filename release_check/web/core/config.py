@@ -1,6 +1,6 @@
 import json
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 from dotenv import find_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,14 +11,17 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite.db"
     DATABASE_CONNECT_ARGS: str = json.dumps({"check_same_thread": False})
 
+    # Task configuration
+    TASK_TTL: int = 60
+
     # Allow configuration from .env file
     model_config = SettingsConfigDict(
         env_file=find_dotenv(raise_error_if_not_found=True),
         env_file_encoding="utf-8",
-        extra="ignore"
+        extra="ignore",
     )
 
-    def get_database_connect_args(self) -> Dict[str, Any]:
+    def get_database_connect_args(self) -> dict[str, Any]:
         try:
             return json.loads(self.DATABASE_CONNECT_ARGS)
         except json.JSONDecodeError:

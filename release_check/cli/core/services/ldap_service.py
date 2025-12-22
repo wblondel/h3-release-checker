@@ -1,5 +1,4 @@
 """LDAP Service class."""
-from typing import Optional
 
 from ldap3 import ALL, SUBTREE, Connection, Server
 from ldap3.utils.conv import escape_filter_chars
@@ -13,9 +12,10 @@ class LdapService:
             server_url: str,
             base_dn: str,
             username: str,
-            password: Optional[str] = None,
-            domain: Optional[str] = None,
-            use_ssl: bool = True
+            password: str | None = None,
+            domain: str | None = None,
+            *,
+            use_ssl: bool = True,
     ):
         """Initialize the LdapService with server details and user credentials."""
         self.server_url = server_url
@@ -52,7 +52,7 @@ class LdapService:
                 server,
                 user=self.username,
                 password=self.password,
-                auto_bind=True
+                auto_bind=True,
             )
 
             # Perform the search
@@ -60,20 +60,18 @@ class LdapService:
                 search_base=self.base_dn,
                 search_filter=search_filter,
                 search_scope=SUBTREE,
-                attributes=["userPrincipalName", "mail", "proxyAddresses"]
+                attributes=["userPrincipalName", "mail", "proxyAddresses"],
             )
 
             # Compile and return the results
-            results = []
-            if connection.entries:
-                for entry in connection.entries:
-                    results.append({
-                        "userPrincipalName": entry.userPrincipalName.value if "userPrincipalName" in entry else None,
-                        "mail": entry.mail.value if "mail" in entry else None,
-                        "proxyAddresses": entry.proxyAddresses.value if "proxyAddresses" in entry else []
-                    })
-
-            return results
+            return [
+                {
+                    "userPrincipalName": entry.userPrincipalName.value if "userPrincipalName" in entry else None,
+                    "mail": entry.mail.value if "mail" in entry else None,
+                    "proxyAddresses": entry.proxyAddresses.value if "proxyAddresses" in entry else [],
+                }
+                for entry in (connection.entries or [])
+            ]
         finally:
             if connection is not None and connection.bound:
                 connection.unbind()
@@ -81,11 +79,9 @@ class LdapService:
     def check_connection(self):
         server = Server(self.server_url, get_info=ALL, use_ssl=self.use_ssl)
 
-        connection = Connection(
+        return Connection(
             server,
             user=self.username,
             password=self.password,
-            auto_bind=True
+            auto_bind=True,
         )
-
-        return connection
