@@ -6,7 +6,6 @@ from typing import Optional
 
 import psutil
 import requests
-from boltons.typeutils import classproperty
 from psutil import NoSuchProcess
 from requests import RequestException
 
@@ -143,7 +142,7 @@ class PsrvService:
         """
         if instance is None or instance is cls:
             try:
-                f_pid = cls.file_pid
+                f_pid = cls.get_file_pid()
 
                 if f_pid is None:
                     return
@@ -160,8 +159,8 @@ class PsrvService:
             if instance.process:
                 instance.process.terminate()  # SIGTERM
 
-    @classproperty
-    def file_pid(self) -> Optional[int]:
+    @classmethod
+    def get_file_pid(cls) -> int | None:
         """Retrieve the process ID (PID) of the PSRV from a specific file path.
 
         This property checks if the designated PID file exists.
