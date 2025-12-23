@@ -93,10 +93,20 @@ document.addEventListener('DOMContentLoaded', function () {
 
         if (response?.ok && json) {
             const taskOutputData = json.output;
+            const taskErrorData = json.error;
             const taskStatusData = json.status;
             const taskProgressData = json.progress;
 
-            taskOutputText.innerText = taskOutputData;
+            let outputText = "";
+            if (taskOutputData) {
+                outputText += taskOutputData;
+            }
+            // For backward compatibility or if we decide to use error field again
+            if (taskErrorData) {
+                outputText += taskErrorData;
+            }
+
+            taskOutputText.innerText = outputText;
             taskOutputText.hidden = false;
             taskOutputText.ariaHidden = "false";
             taskOutputText.scrollTop = taskOutputText.scrollHeight;

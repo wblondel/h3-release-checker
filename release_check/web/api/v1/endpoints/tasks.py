@@ -4,10 +4,11 @@ import sys
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from sqlmodel import select
+from sqlmodel import select, Session
 
 from release_check.cli.cli import cli
 from release_check.web.api.v1.models import Task, TaskCreate
+from release_check.web.db.database import engine
 from release_check.web.deps import SessionDep
 
 
@@ -22,7 +23,7 @@ class TaskDatabaseStream(io.StringIO):
 
     def write(self, text):
         """Append text to the task's output or error fields."""
-        if not text.strip():  # Ignore empty lines
+        if not text:
             return
 
         # Ensure text is a string (decode if necessary)
@@ -34,7 +35,8 @@ class TaskDatabaseStream(io.StringIO):
         task = results.one()
 
         if self.is_error:
-            task.error = (task.error or "") + text
+            # We merge stderr into output to keep chronological order
+            task.output = (task.output or "") + text
         else:
             task.output = (task.output or "") + text
             if "installed" in text:
@@ -129,7 +131,7 @@ async def store(
     session.commit()
     session.refresh(t)
 
-    background_tasks.add_task(_run_click_command, t.id, task.group, task.command, task.args, session)
+    background_tasks.add_task(_run_click_command, t.id, task.group, task.command, task.args)
 
     return {
         "task_id": t.id,
@@ -148,41 +150,41 @@ def _run_click_command(
         group: str,
         command: str,
         args,
-        session: SessionDep,
 ):
     """Run Click subgroup command and capture output in real time."""
-    # Get the task and set its status to running
-    statement = select(Task).where(Task.id == task_id)
-    results = session.exec(statement)
-    task = results.one()
-    task.status = "running"
-    task.progress = 0
-    session.add(task)
-    session.commit()
-
-    # Create custom output streams
-    stdout_stream = TaskDatabaseStream(session, task_id, is_error=False)
-    stderr_stream = TaskDatabaseStream(session, task_id, is_error=True)
-
-    # Backup original stdout and stderr
-    original_stdout, original_stderr = sys.stdout, sys.stderr
-
-    try:
-        # Redirect stdout and stderr
-        sys.stdout, sys.stderr = stdout_stream, stderr_stream
-
-        # Run Click command
-        cli.main([group, command, *args], prog_name="cli", standalone_mode=False)
-    except Exception as e:
-        # TODO(wblondel): fix this. It does not work. Exception are not written on the web output.
-        stderr_stream.write(str(e) + "\n")
-    finally:
-        # restore original stdout and stderr
-        sys.stdout, sys.stderr = original_stdout, original_stderr
-
-        # mark task as completed
-        task.status = "completed"
-        task.progress = 100
+    with Session(engine) as session:
+        # Get the task and set its status to running
+        statement = select(Task).where(Task.id == task_id)
+        results = session.exec(statement)
+        task = results.one()
+        task.status = "running"
+        task.progress = 0
         session.add(task)
         session.commit()
-        session.refresh(task)
+
+        # Create custom output streams
+        stdout_stream = TaskDatabaseStream(session, task_id, is_error=False)
+        stderr_stream = TaskDatabaseStream(session, task_id, is_error=True)
+
+        # Backup original stdout and stderr
+        original_stdout, original_stderr = sys.stdout, sys.stderr
+
+        try:
+            # Redirect stdout and stderr
+            sys.stdout, sys.stderr = stdout_stream, stderr_stream
+
+            # Run Click command
+            cli.main([group, command, *args], prog_name="cli", standalone_mode=False)
+        except Exception as e:
+            # TODO(wblondel): fix this. It does not work. Exception are not written on the web output.
+            stderr_stream.write(str(e) + "\n")
+        finally:
+            # restore original stdout and stderr
+            sys.stdout, sys.stderr = original_stdout, original_stderr
+
+            # mark task as completed
+            task.status = "completed"
+            task.progress = 100
+            session.add(task)
+            session.commit()
+            session.refresh(task)
