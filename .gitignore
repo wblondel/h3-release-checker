@@ -269,3 +269,4 @@ notes.md
 compose.override.yaml
 compose.registry.override.yaml
 storage
+.nicegui
