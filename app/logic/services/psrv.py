@@ -2,6 +2,8 @@
 import os
 import subprocess  # noqa: S404
 from pathlib import Path
+from time import sleep
+from typing import Callable, Self
 
 import psutil
 import requests
@@ -9,6 +11,8 @@ from psutil import NoSuchProcess
 from requests import RequestException
 
 from app.logic.config import config
+from app.logic.utils.file_manager import download_file, move_to_storage
+from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
 class PsrvService:
@@ -46,6 +50,27 @@ class PsrvService:
         self.artifactory_host = artifactory_host
         self.remote_repository = remote_repository
         self.open_browser = open_browser
+
+    @classmethod
+    def from_config(cls) -> Self:
+        """Create a PsrvService instance from the global configuration."""
+        psrv_config = config.services.psrv
+        
+        return cls(
+            java_path=get_java_exec_path(),
+            psrv_path=get_psrv_jar_path(),
+            horizon_home_path=config.filesystem.path / "data" / "psrv",
+            server_url=psrv_config.server_url,
+            http_port=psrv_config.http_port,
+            agent_port=psrv_config.agent_port,
+            websocket_port=psrv_config.websocket_port,
+            env=psrv_config.env,
+            ssh_private_key=psrv_config.ssh_private_key,
+            setup=psrv_config.setup,
+            artifactory_host=psrv_config.artifactory_host,
+            remote_repository=psrv_config.packaging_repository,
+            open_browser=psrv_config.open_browser,
+        )
 
     def start(self):
         """Start the PSRV."""
@@ -86,6 +111,80 @@ class PsrvService:
 
         self.process = process
 
+    def login(self) -> requests.Session:
+        """Login to PSRV and return an authenticated session."""
+        session = requests.Session()
+        session.post(
+            url=f"{self.server_url}/api/login",
+            data={"login": config.services.psrv.user, "password": config.services.psrv.password},
+        ).raise_for_status()
+        return session
+
+    def reset_repo(self, session: requests.Session) -> None:
+        """Reset the local repository."""
+        session.post(f"{self.server_url}/api/repo/reset/repo").raise_for_status()
+
+    def pull_repo(self, session: requests.Session) -> None:
+        """Pull changes from the remote repository."""
+        session.post(f"{self.server_url}/api/repo/pull/repo").raise_for_status()
+
+    def push_repo(self, session: requests.Session) -> None:
+        """Push changes to the remote repository."""
+        session.post(f"{self.server_url}/api/repo/push/repo").raise_for_status()
+
+    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str, tickets: list) -> None:
+        """Sync tickets for a given release."""
+        # Note: 'tickets' arg currently unused in payload but kept for signature consistency if needed later
+        session.post(
+            url=f"{self.server_url}/api/distribution/release/{distribution}/{release_name}/tickets",
+            json=[],
+        ).raise_for_status()
+
+    def get_release_info(self, session: requests.Session, distribution: str, release_name: str) -> dict:
+        """Get information about a specific release."""
+        return session.get(
+            f"{self.server_url}/api/distribution/release/{distribution}/{release_name}"
+        ).json()
+
+    def create_dummy_cr(self, session: requests.Session, distribution: str, release_name: str) -> dict:
+        """Create a dummy change request."""
+        return session.post(
+            url=f"{self.server_url}/api/distribution/changeRequest/{distribution}/{release_name}",
+            json={"ticketIds": [], "note": "dummy-cr"},
+        ).json()
+
+    def delete_cr(self, session: requests.Session, cr_url: str) -> None:
+        """Delete a change request."""
+        session.delete(f"{self.server_url}{cr_url}").raise_for_status()
+
+    def get_repo_info(self, session: requests.Session) -> dict:
+        """Get repository information."""
+        return session.get(f"{self.server_url}/api/repository").json()
+
+    def find_outdated_packages(self, dummy_cr: dict, psrv_repo: dict) -> list[dict]:
+        """Find outdated packages using the dummy CR and repo info."""
+        dummy_cr_package_rules = dummy_cr.get("packageRules", [])
+        psrv_repo_packages = psrv_repo.get("packages", [])
+        outdated_packages = []
+
+        repo_lookup = {
+            pkg["id"]: {"latestVersion": pkg["latestVersion"], "versions": pkg["versions"]}
+            for pkg in psrv_repo_packages
+        }
+
+        for rule in dummy_cr_package_rules:
+            package_id = rule["packageId"]
+            if package_id in repo_lookup and rule["version"] != repo_lookup[package_id]["latestVersion"]:
+                versions = repo_lookup[package_id]["versions"]
+                penultimate = versions[1] if len(versions) > 1 else None
+                outdated_packages.append({
+                    "packageId": package_id,
+                    "version": rule["version"],
+                    "latestVersion": repo_lookup[package_id]["latestVersion"],
+                    "penultimateVersion": penultimate,
+                })
+        return outdated_packages
+
     def is_healthy(self):
         """Check the health status of the PSRV.
 
@@ -107,6 +206,30 @@ class PsrvService:
             return False
         else:
             return True
+
+    def wait_for_health(self, timeout: int = 300, check_interval: int = 2, logger: Callable[[str], None] | None = None) -> bool:
+        """Wait for the PSRV to become healthy.
+
+        Args:
+            timeout: Maximum time to wait in seconds.
+            check_interval: Time to wait between checks in seconds.
+            logger: Optional callback to log progress (e.g. print or logger.log).
+
+        Returns:
+            bool: True if healthy within timeout, False otherwise.
+        """
+        elapsed = 0
+        while elapsed < timeout:
+            if self.is_healthy():
+                return True
+            
+            if logger:
+                logger(".")
+                
+            sleep(check_interval)
+            elapsed += check_interval
+            
+        return False
 
     @property
     def pid(self) -> int | None:
@@ -177,3 +300,34 @@ class PsrvService:
                 file_pid = int(f.readline().strip())
 
         return file_pid
+
+    @classmethod
+    def update_psrv(cls, progress_callback: Callable[[float], None] | None = None) -> Path:
+        """Update the PSRV binary to the latest build available.
+
+        Update the PSRV binary by downloading the latest build, storing it in the cache,
+        and moving it to the appropriate directory for execution. This method utilizes
+        the PSRV latest build URL defined in the class to ensure the most recent version
+        is acquired and stored.
+
+        Args:
+            progress_callback: Optional callback for download progress (0.0 to 1.0).
+
+        Returns:
+            Path: The path to the newly stored PSRV binary.
+
+        Raises:
+            Any errors raised during file download or file movement operations.
+        """
+        psrv_latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-latest.jar"
+
+        tmp_file = download_file(
+            psrv_latest_build_url,
+            "psrv.jar",
+            to_cache=True,
+            progress_callback=progress_callback,
+        )
+
+        dst_dir: Path = config.filesystem.path / "bin" / "psrv"
+
+        return move_to_storage(tmp_file, dst_dir)

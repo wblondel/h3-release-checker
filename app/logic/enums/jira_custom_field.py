@@ -7,3 +7,4 @@ class JiraCustomField(StrEnum):
     CODE_REVIEWER = "customfield_10903"
     H3_PACKAGES = "customfield_11303"
     H3_BUILD = "customfield_11439"
+    RELEASE_NOTE_TAGS = "customfield_11425"

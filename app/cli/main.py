@@ -7,10 +7,11 @@ import typer
 from rich import print
 from rich.console import Console
 
-from app.logic.release_checker import ReleaseChecker, ProgressLogger
+from app.logic.release_checker import ReleaseChecker
+from app.logic.utils.logger import ProgressLogger
 from app.logic.config import config
 from app.logic.services.psrv import PsrvService
-from app.logic.services.tools import ToolsService
+from app.logic.services.java import JavaService
 from app.logic.services.jira import get_jira_service
 from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 from app.logic.exceptions import JDKNotFoundError
@@ -110,35 +111,18 @@ def start_tool(
     """Start the given tool."""
     if name == "psrv":
         console.print("Starting the PSRV...")
-        psrv_config = config.services.psrv
         
-        psrv = PsrvService(
-            java_path=get_java_exec_path(),
-            psrv_path=get_psrv_jar_path(),
-            horizon_home_path=config.filesystem.path / "data" / "psrv",
-            server_url=psrv_config.server_url,
-            http_port=psrv_config.http_port,
-            agent_port=psrv_config.agent_port,
-            websocket_port=psrv_config.websocket_port,
-            env=psrv_config.env,
-            ssh_private_key=psrv_config.ssh_private_key,
-            setup=psrv_config.setup,
-            artifactory_host=psrv_config.artifactory_host,
-            remote_repository=psrv_config.packaging_repository,
-            open_browser=psrv_config.open_browser,
-        )
+        psrv = PsrvService.from_config()
 
         psrv.start()
         console.print(f"PSRV started with PID {psrv.pid}.")
         
         console.print("Waiting for PSRV good health status...", end="")
-        while True:
-            if psrv.is_healthy():
-                console.print("\n[green]PSRV health is good![/green]")
-                break
-            
-            console.print(".", end="")
-            sleep(5)
+        if psrv.wait_for_health(logger=lambda msg: console.print(msg, end="")):
+            console.print("\n[green]PSRV health is good![/green]")
+        else:
+            console.print("\n[red]PSRV failed to start (timeout).[/red]")
+            raise typer.Exit(code=1)
     else:
         console.print(f"[red]Unknown tool: {name}[/red]")
         raise typer.Exit(code=1)
@@ -167,7 +151,7 @@ def update_tool(
     if "java" in names:
         console.print("Installing Java...")
         try:
-            java_folder = ToolsService.update_java()
+            java_folder = JavaService.update_java()
             console.print(f"Java installed to: {java_folder.resolve()}\n")
         except JDKNotFoundError as e:
             console.print(f"[red]{e}[/red]")
@@ -177,8 +161,8 @@ def update_tool(
     if "psrv" in names:
         console.print("Installing PSRV...")
         try:
-            psrv_file = ToolsService.update_psrv()
-            console.print(f"PSRV installed to: {psrv_file.resolve()}\n")
+            psrv_path = PsrvService.update_psrv()
+            console.print(f"PSRV installed to: {psrv_path.resolve()}\n")
         except Exception as e:
              console.print(f"[red]Error updating PSRV: {e}[/red]")
 

@@ -1,0 +1,218 @@
+from typing import List, Dict, Any
+from prettytable import PrettyTable
+from app.logic.enums.jira_custom_field import JiraCustomField
+
+class ReleaseReportGenerator:
+    def __init__(self, release_prefix: str):
+        self.release_prefix = release_prefix
+
+    def _get_invalid_packages(self, ticket_packages, release_package_rules):
+        if not release_package_rules:
+            return ticket_packages
+
+        return [
+            ticket_package
+            for ticket_package in ticket_packages
+            if (
+                ticket_package not in release_package_rules
+                and ticket_package.replace("-", "_") not in release_package_rules
+            )
+        ]
+
+    def generate_tickets_summary(
+        self,
+        jira_release_tickets: List[Any],
+        tickets_from_psrv_release: List[str],
+        jira_release_tickets_ids: List[str],
+        psrv_release_info: Dict[str, Any],
+        psrv_disabled_crs: List[Dict[str, Any]],
+        known_packages: List[str],
+        next_release_name: str
+    ):
+        table = PrettyTable()
+        table.field_names = [
+            "ID",
+            "Assignee",
+            "Reporter",
+            "Status",
+            "PO",
+            "QC Assignee",
+            "Code Reviewer",
+            "Fix versions (Jira)",
+            "Fix versions (PSRV)",
+            "FV status (Jira)",
+            "FV status (PSRV)",
+            "H3 Build",
+            "H3 Pkgs (Jira)",
+            "H3 Pkgs (PSRV)",
+            "H3 Invalid Pkgs (PSRV)",
+            "H3 Pkgs status (Jira)",
+            "H3 Pkgs status (PSRV)",
+            "Is on PSRV?",
+            "Is on Jira?",
+            "Is in both?",
+            "Has disabled CR?",
+            "Is OK?",
+        ]
+
+        tickets_summary = []
+
+        for issue in jira_release_tickets:
+            is_in_psrv = (issue.key in tickets_from_psrv_release)
+            is_in_jira = (issue.key in jira_release_tickets_ids)
+            is_in_both = (is_in_psrv and is_in_jira)
+
+            has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr["ticketIds"])
+
+            fix_version_psrv = next(
+                (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
+            h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                                    None)
+
+            if is_in_psrv:
+                if not h3_packages_psrv:
+                    h3_packages_status_psrv = False
+                    h3_invalid_packages_psrv = None
+                else:
+                    h3_invalid_packages_psrv = self._get_invalid_packages(h3_packages_psrv, known_packages)
+                    h3_packages_status_psrv = not h3_invalid_packages_psrv
+            else:
+                h3_packages_status_psrv = None
+                h3_invalid_packages_psrv = None
+
+            h3_packages_status_jira = (
+                    bool(getattr(issue.fields, JiraCustomField.H3_PACKAGES, None)) and
+                    not self._get_invalid_packages(getattr(issue.fields, JiraCustomField.H3_PACKAGES), known_packages)
+            )
+
+            fix_version_status_jira = (
+                    len(issue.fields.fixVersions) == 1 and
+                    (issue.fields.fixVersions[0].name == next_release_name)
+            )
+
+            fix_version_status_psrv = (
+                    len(fix_version_psrv) == 1 and
+                    fix_version_psrv[0] == next_release_name
+            ) if isinstance(fix_version_psrv, list) else None
+
+            is_ok = (
+                    is_in_both and
+                    not has_disabled_cr and
+                    h3_packages_status_psrv and
+                    h3_packages_status_jira and
+                    fix_version_status_psrv and
+                    fix_version_status_jira
+            )
+
+            tickets_summary.append([
+                issue.key,
+                issue.fields.assignee,
+                issue.fields.reporter.displayName,
+                issue.fields.status,
+                getattr(getattr(issue.fields, JiraCustomField.PRODUCT_OWNER, None), "displayName", None),
+                getattr(getattr(issue.fields, JiraCustomField.QC_ASSIGNEE, None), "displayName", None),
+                getattr(getattr(issue.fields, JiraCustomField.CODE_REVIEWER, None), "displayName", None),
+                [v.name for v in issue.fields.fixVersions] if issue.fields.fixVersions else None,
+                fix_version_psrv or None,
+                fix_version_status_jira,
+                fix_version_status_psrv,
+                getattr(issue.fields, JiraCustomField.H3_BUILD, None),
+                getattr(issue.fields, JiraCustomField.H3_PACKAGES, None),
+                h3_packages_psrv or None,
+                h3_invalid_packages_psrv,
+                h3_packages_status_jira,
+                h3_packages_status_psrv,
+                is_in_psrv,
+                is_in_jira,
+                is_in_both,
+                has_disabled_cr,
+                is_ok,
+            ])
+
+        table.add_rows(tickets_summary)
+        table.none_format = ""
+
+        def format_optional_boolean(_f, v):
+            return "Y" if v is True else "N" if v is False else "N/A"
+
+        def format_boolean(_f, v):
+            return "Y" if v else "N"
+
+        def format_list(_f, v):
+            return ", ".join(v) if v else ""
+
+        table.custom_format = {
+            "Assignee": lambda _f, v: f"{v.displayName}" if v else "Unassigned",
+            "Status": lambda _f, v: f"{v.name} (OK)" if v.statusCategory.key == "done" else f"{v.name} (KO)",
+            "Fix versions (Jira)": format_list,
+            "Fix versions (PSRV)": format_list,
+            "FV status (Jira)": format_optional_boolean,
+            "FV status (PSRV)": format_optional_boolean,
+            "H3 Pkgs (Jira)": format_list,
+            "H3 Pkgs (PSRV)": format_list,
+            "H3 Invalid Pkgs (PSRV)": format_list,
+            "H3 Pkgs status (Jira)": format_optional_boolean,
+            "H3 Pkgs status (PSRV)": format_optional_boolean,
+            "Is on PSRV?": format_boolean,
+            "Is on Jira?": format_boolean,
+            "Is in both?": format_boolean,
+            "Has disabled CR?": format_boolean,
+            "Is OK?": format_boolean,
+        }
+
+        return table, tickets_summary
+
+    def analyze_tickets_by_assignee(
+        self,
+        tickets_summary: List[List[Any]],
+        tickets_only_in_jira_rel: List[str],
+        tickets_only_in_psrv_rel: List[str],
+        unready_tickets: List[str]
+    ) -> Dict[Any, Dict[str, List[str]]]:
+        tickets_by_assignee = {}
+        
+        # Helper to find invalid fix versions from summary columns
+        # Column 9: FV status (Jira)
+        # Column 10: FV status (PSRV)
+        # Column 17: Is on PSRV?
+        invalid_fix_versions_jira = [t[0] for t in tickets_summary if t[9] is False]
+        invalid_fix_versions_psrv = [t[0] for t in tickets_summary if t[10] is False and t[17] is True]
+        
+        # Column 20: Has disabled CR?
+        # Column 14: H3 Invalid Pkgs (PSRV)
+        tickets_with_invalid_pkgs = [t[0] for t in tickets_summary if t[17] is True and t[14]]
+
+        for ticket in tickets_summary:
+            ticket_id = ticket[0]
+            assignee = ticket[1]
+            has_disabled_cr = ticket[20]
+
+            if assignee not in tickets_by_assignee:
+                tickets_by_assignee[assignee] = {
+                    "missing_psrv": [],
+                    "missing_jira": [],
+                    "invalid_fix_versions": [],
+                    "disabled_change_requests": [],
+                    "invalid_h3_packages": [],
+                    "unready": [],
+                }
+
+            if ticket_id in tickets_only_in_jira_rel:
+                tickets_by_assignee[assignee]["missing_psrv"].append(ticket_id)
+
+            if ticket_id in tickets_only_in_psrv_rel:
+                tickets_by_assignee[assignee]["missing_jira"].append(ticket_id)
+
+            if ticket_id in invalid_fix_versions_jira or ticket_id in invalid_fix_versions_psrv:
+                tickets_by_assignee[assignee]["invalid_fix_versions"].append(ticket_id)
+
+            if has_disabled_cr:
+                tickets_by_assignee[assignee]["disabled_change_requests"].append(ticket_id)
+
+            if ticket_id in tickets_with_invalid_pkgs:
+                tickets_by_assignee[assignee]["invalid_h3_packages"].append(ticket_id)
+
+            if ticket_id in unready_tickets:
+                tickets_by_assignee[assignee]["unready"].append(ticket_id)
+
+        return tickets_by_assignee
