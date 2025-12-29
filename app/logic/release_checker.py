@@ -118,7 +118,7 @@ class ReleaseChecker:
 
         # Extract Unready & Invalid
         unready_tickets = [t.key for t in jira_release_tickets if t.fields.status.statusCategory.key != "done"]
-        tickets_with_invalid_pkgs = [t[0] for t in tickets_summary if t[17] is True and t[14]]
+        tickets_with_invalid_pkgs = [t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv]
 
         # Send Teams Notification
         self._send_teams_notification(
@@ -286,8 +286,8 @@ class ReleaseChecker:
         ]
         
         # Determine invalid fix versions for stats
-        invalid_fix_versions_jira = [t[0] for t in tickets_summary if t[9] is False]
-        invalid_fix_versions_psrv = [t[0] for t in tickets_summary if t[10] is False and t[17] is True]
+        invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
+        invalid_fix_versions_psrv = [t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True]
         unique_invalid_fv = list(set(invalid_fix_versions_psrv + invalid_fix_versions_jira))
 
         card_data = {
