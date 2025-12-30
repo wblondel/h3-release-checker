@@ -124,7 +124,7 @@ class ReleaseChecker:
         self._send_teams_notification(
             jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
             outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-            tickets_summary, tickets_only_in_psrv
+            tickets_summary, tickets_only_in_psrv, jira_release_tickets
         )
         
         return table
@@ -271,7 +271,7 @@ class ReleaseChecker:
     def _send_teams_notification(
         self, jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
         outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-        tickets_summary, tickets_only_in_psrv
+        tickets_summary, tickets_only_in_psrv, jira_release_tickets
     ):
         """Prepare and send the Teams notification."""
         self.logger.log("Preparing the message to send on the Teams channel... ", nl=False)
@@ -288,11 +288,12 @@ class ReleaseChecker:
         # Determine invalid fix versions for stats
         invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
         invalid_fix_versions_psrv = [t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True]
+        # @see https://hsoftware.atlassian.net/browse/ET-39439
         unique_invalid_fv = list(set(invalid_fix_versions_psrv + invalid_fix_versions_jira))
 
         card_data = {
             "title": f"Release Report {next_release.name}",
-            "description": f"Release report generated at {datetime.datetime.now().strftime('%Y/%m/%d %H:%M:%S')} UTC.",
+            "description": f"Release report generated at {datetime.datetime.now(datetime.UTC).strftime('%Y/%m/%d %H:%M:%S')} UTC.",
             "project": {"name": "ET", "avatar": data_uri},
             "release": {
                 "name": next_release.name,
@@ -317,7 +318,23 @@ class ReleaseChecker:
             tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets
         )
 
-        tickets_by_assignee_rows = []
+        tickets_by_assignee_headers = ["Assignee", "Missing PSRV", "Invalid FV", "Disabled CRs", "Invalid H3 Pkgs", "Unready"]
+        tickets_by_assignee_rows = [{
+            "type": "TableRow",
+            "cells": [
+                {
+                    "type": "TableCell", 
+                    "items": [
+                        {
+                            "type": "TextBlock", 
+                            "text": t, 
+                            "wrap": 1,
+                        },
+                    ],
+                    "style": "accent",
+                } for t in tickets_by_assignee_headers
+            ],
+        }]
         entities = []
         tagged_people_text_block = ""
 
@@ -341,7 +358,30 @@ class ReleaseChecker:
                 username = assignee_upn.split("@")[0]
                 if username in absences:
                     self.logger.log(f"User {username} is absent today.")
-                    # Handle absences logic (simplified for brevity, assume similar to original)
+                    
+                    # Find substitute reviewers from the tickets assigned to this absent user
+                    # We rely on ticket IDs in assignee_data to find the corresponding TicketSummary objects
+                    user_ticket_ids = set()
+                    for category_tickets in assignee_data.values():
+                        user_ticket_ids.update(category_tickets)
+                    
+                    for ticket_summary in tickets_summary:
+                        if ticket_summary.ticket_id in user_ticket_ids:
+                            self.logger.log(f"Ticket {ticket_summary.ticket_id}:")
+                            
+                            # We need to access the original Jira ticket object to get the email address 
+                            # for looking up the UPN of the substitute.
+                            t = next((t for t in jira_release_tickets if t.key == ticket_summary.ticket_id), None)
+                            if t:
+                                qc_assignee_user = getattr(t.fields, JiraCustomField.QC_ASSIGNEE, None)
+                                code_reviewer_user = getattr(t.fields, JiraCustomField.CODE_REVIEWER, None)
+                                
+                                tagged_people_text_block = self.teams_service.process_ticket_reviewer(
+                                    qc_assignee_user, entities, tagged_people_text_block
+                                )
+                                tagged_people_text_block = self.teams_service.process_ticket_reviewer(
+                                    code_reviewer_user, entities, tagged_people_text_block
+                                )
                 else:
                     entity = self.teams_service.create_mention_entity(assignee.displayName, assignee_upn)
                     tagged_people_text_block = self.teams_service.add_entity_to_tagged_people(entity, entities, tagged_people_text_block)
