@@ -168,7 +168,7 @@ class TeamsService:
 
         return tagged_people_text_block
 
-    def create_message(self, card_data: dict, tickets_by_assignee_rows: list, entities: list, tagged_people_text_block: str, reply_to_message_id: str) -> dict:
+    def create_message(self, card_data: dict, tickets_by_assignee_rows: list, entities: list, tagged_people_text_block: str, reply_to_message_id: str, execution_id: str = None) -> dict:
         """Create the Teams message dictionary."""
         return {
             "type": "message",
@@ -249,7 +249,11 @@ class TeamsService:
                                 "title": "Help",
                                 "url": config.services.dashboard.help_url,
                             },
-                        ],
+                        ] + ([{
+                            "type": "Action.OpenUrl",
+                            "title": "View Full Report",
+                            "url": f"{config.services.dashboard.url}/?tab=history&id={execution_id}",
+                        }] if execution_id else []),
                         "msteams": {
                             "width": "Full",
                             "entities": entities,

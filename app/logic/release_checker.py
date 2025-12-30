@@ -1,8 +1,10 @@
 """Release Checker Logic."""
 import base64
 import datetime
+import uuid
 import sys
 from typing import Protocol, Any
+from dataclasses import asdict
 from time import sleep
 from urllib.parse import urljoin
 from pathlib import Path
@@ -20,6 +22,7 @@ from app.logic.services.psrv import PsrvService
 from app.logic.services.java import JavaService
 from app.logic.services.teams import TeamsService
 from app.logic.services.release_report import ReleaseReportGenerator
+from app.logic.services.history import HistoryService
 from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 from app.logic.utils.logger import ProgressLogger, ConsoleLogger
 
@@ -61,6 +64,15 @@ class ReleaseChecker:
             use_ssl=config.services.ldap.use_ssl,
         )
         self.teams_service = TeamsService(self.ldap_service, self.logger)
+        self.history_service = HistoryService()
+        self.execution_logs = []
+
+        # Monkey patch logger to capture logs
+        original_log = self.logger.log
+        def log_wrapper(message: str, nl: bool = True):
+            original_log(message, nl)
+            self.execution_logs.append(message)
+        self.logger.log = log_wrapper
 
     def check(self):
         """Check release."""
@@ -70,6 +82,9 @@ class ReleaseChecker:
         psrv_config = config.services.psrv
 
         next_release, jira_release_tickets, jira_release_tickets_ids = self._get_jira_context(jira)
+        
+        # Generate Execution ID early
+        execution_id = str(uuid.uuid4())
 
         psrv_service = self._start_psrv_service(psrv_config)
         
@@ -120,12 +135,61 @@ class ReleaseChecker:
         unready_tickets = [t.key for t in jira_release_tickets if t.fields.status.statusCategory.key != "done"]
         tickets_with_invalid_pkgs = [t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv]
 
+
         # Send Teams Notification
         self._send_teams_notification(
             jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
             outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-            tickets_summary, tickets_only_in_psrv, jira_release_tickets
+            tickets_summary, tickets_only_in_psrv, jira_release_tickets, 
+            execution_id
         )
+        
+        # Save History at the very end to capture all logs
+        self.logger.log("Saving history... ", nl=False)
+        
+        # Re-calculate tickets_by_assignee to persist it (it's calculated inside _send_teams_notification but not returned)
+        # We need to call it here to get the data structure for history
+        tickets_by_assignee = self.report_generator.analyze_tickets_by_assignee(
+            tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets
+        )
+        
+        # Serialize tickets_by_assignee keys (Jira Users) for JSON
+        serialized_tickets_by_assignee = {}
+        for assignee, data in tickets_by_assignee.items():
+            key = assignee.displayName if assignee else "Unassigned"
+            serialized_tickets_by_assignee[key] = data
+
+        self.history_service.save_execution(
+            project_key=self.project_key,
+            release_name=next_release.name,
+            status="success", # Assuming success if we reached here
+            report_summary={
+                "tickets_count": len(tickets_summary),
+                "unready_tickets_count": len(unready_tickets),
+                "invalid_h3_pkgs_count": len(tickets_with_invalid_pkgs),
+                "missing_psrv_count": len(tickets_only_in_jira),
+                "missing_jira_count": len(tickets_only_in_psrv),
+                "tickets_summary": [
+                    {
+                        **asdict(t),
+                        "assignee": {
+                            "displayName": t.assignee.displayName,
+                            "emailAddress": getattr(t.assignee, "emailAddress", ""),
+                            "key": getattr(t.assignee, "key", "")
+                        } if t.assignee else None,
+                        "status": {
+                            "name": t.status.name,
+                            "statusCategory": {"key": t.status.statusCategory.key}
+                        } if t.status else None
+                    }
+                    for t in tickets_summary
+                ],
+                "tickets_by_assignee": serialized_tickets_by_assignee
+            },
+            logs=self.execution_logs,
+            execution_id=execution_id
+        )
+        self.logger.log("Done!")
         
         return table
 
@@ -271,7 +335,8 @@ class ReleaseChecker:
     def _send_teams_notification(
         self, jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
         outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-        tickets_summary, tickets_only_in_psrv, jira_release_tickets
+        tickets_summary, tickets_only_in_psrv, jira_release_tickets,
+        execution_id: str
     ):
         """Prepare and send the Teams notification."""
         self.logger.log("Preparing the message to send on the Teams channel... ", nl=False)
@@ -398,7 +463,8 @@ class ReleaseChecker:
             tickets_by_assignee_rows=tickets_by_assignee_rows,
             entities=entities,
             tagged_people_text_block=tagged_people_text_block,
-            reply_to_message_id=self.reply_to_message_id
+            reply_to_message_id=self.reply_to_message_id,
+            execution_id=execution_id
         )
         self.logger.log("Done!")
         
