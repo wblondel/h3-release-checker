@@ -44,8 +44,12 @@ Note that tickets with the tag "INTERNAL" are excluded by this tool.
 
 ### Integration with External Services
 
-- Jira: Fetch tickets and update PSRV releases/tickets
-- Microsoft Teams: Automatically generates structured reports and sends them to a Teams channel, tagging relevant stakeholders
+- **Jira:** Fetch tickets and update PSRV releases/tickets
+- **Microsoft Teams:** Automatically generates structured reports and sends them to a Teams channel.
+  - **Mechanism:** The script performs an HTTP request to a Power Automate Workflow.
+  - **Workflow Name:** `[PROD] H3 Releases Auto Follow Up`
+  - **Access:** [Click here to view the Flow](https://make.powerautomate.com/environments/Default-e6decde3-6dab-4d65-a0e3-38b36b68dd04/solutions/~preferred/flows/02148dcb-b830-f011-8c4d-7c1e5220bcad/details)
+  - **Configuration:** The target Teams channel is configured **within this Power Automate flow**.
 
 ## Build and Configuration Instructions
 ### Prerequisites
@@ -297,6 +301,23 @@ This project runs on the `dashupgrade` server.
    ```
 
 ## Additional Information
+
+### Scheduled Execution (Cron)
+The automated reporting is handled by a cron job executing as `jiratoolprd` and pointing to a wrapper script (`send_post.sh`).
+
+**Cron Configuration:**
+
+```bash
+# Monday, Tuesday, Wednesday, and Friday at 8am HKT (2am CEST)
+0 2 * * 1-3,5 $HOME/h3-releases-auto-follow-up/send_post.sh
+
+# Wednesday at 8am and 12pm CEST
+0 8,12 * * 3 $HOME/h3-releases-auto-follow-up/send_post.sh
+```
+
+**Week Parity Logic**: The `send_post.sh` script enforces specific execution rules based on week parity:
+   - **Fridays**: The report is generated only on **EVEN weeks**.
+   - **Mon-Wed**: The report is generated only on **ODD weeks**.
 
 ### Docker Images
 
