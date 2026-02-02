@@ -49,7 +49,7 @@ Note that tickets with the tag "INTERNAL" are excluded by this tool.
   - **Mechanism:** The script performs an HTTP request to a Power Automate Workflow.
   - **Workflow Name:** `[PROD] H3 Releases Auto Follow Up`
   - **Access:** [Click here to view the Flow](https://make.powerautomate.com/environments/Default-e6decde3-6dab-4d65-a0e3-38b36b68dd04/solutions/~preferred/flows/02148dcb-b830-f011-8c4d-7c1e5220bcad/details)
-  - **Configuration:** The target Teams channel is configured **within this Power Automate flow**.
+  - **Configuration:** The target Teams channel is configured **within this Power Automate flow**, in the four "Post ..." actions.
 
 ## Build and Configuration Instructions
 ### Prerequisites
