@@ -137,6 +137,11 @@ def history_tab(execution_id: Optional[str] = None):
             else:
                 # List View
                 executions = service.list_executions()
+                
+                with ui.row().classes("w-full justify-between items-center mb-4"):
+                    ui.label("Execution History").classes("text-xl font-bold")
+                    ui.button("Refresh", on_click=render_content.refresh, icon="refresh").props("flat color=primary")
+
                 if not executions:
                     ui.label("No history available.")
                     return
@@ -164,5 +169,18 @@ def history_tab(execution_id: Optional[str] = None):
     def show_detail(id_val):
         state["selected_id"] = id_val
         render_content.refresh()
+
+    # Efficient auto-refresh mechanism
+    last_file_count = [len(list(service.storage_dir.glob("*.json")))]
+    
+    def check_refresh():
+        # Only refresh if we're not currently looking at a specific detail view
+        if not state["selected_id"]:
+            current_count = len(list(service.storage_dir.glob("*.json")))
+            if current_count != last_file_count[0]:
+                last_file_count[0] = current_count
+                render_content.refresh()
+
+    ui.timer(2.0, check_refresh)
 
     render_content()
