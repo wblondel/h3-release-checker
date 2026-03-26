@@ -47,6 +47,14 @@ class JavaService:
         Returns:
             Path: The path to the updated JDK installation directory.
         """
+        if getattr(config.services, "demo_mode", False):
+            import time
+            if progress_callback:
+                for i in range(1, 101):
+                    progress_callback(i / 100)
+                    time.sleep(0.01)
+            return Path("/mock/dir/zulu17")
+
         temp_extract_path: Path = config.cache.path / "bin" / "zulu"
         target_folder: Path = config.filesystem.path / "bin" / "zulu"
 

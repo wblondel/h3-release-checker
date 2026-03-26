@@ -25,6 +25,12 @@ from app.logic.services.release_report import ReleaseReportGenerator
 from app.logic.services.history import HistoryService
 from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 from app.logic.utils.logger import ProgressLogger, ConsoleLogger
+from app.logic.services.mock_services import (
+    MockJiraService,
+    MockLdapService,
+    MockLuccaCalendar,
+    MockPsrvService,
+)
 
 class ReleaseChecker:
     def __init__(
@@ -56,13 +62,16 @@ class ReleaseChecker:
         self.report_generator = ReleaseReportGenerator(release_prefix)
         
         # Initialize LDAP service for TeamsService
-        self.ldap_service = LdapService(
-            server_url=config.services.ldap.host,
-            username=config.services.ldap.username,
-            password=config.services.ldap.password,
-            base_dn=config.services.ldap.base_dn,
-            use_ssl=config.services.ldap.use_ssl,
-        )
+        if config.services.demo_mode:
+            self.ldap_service = MockLdapService()
+        else:
+            self.ldap_service = LdapService(
+                server_url=config.services.ldap.host,
+                username=config.services.ldap.username,
+                password=config.services.ldap.password,
+                base_dn=config.services.ldap.base_dn,
+                use_ssl=config.services.ldap.use_ssl,
+            )
         self.teams_service = TeamsService(self.ldap_service, self.logger)
         self.history_service = HistoryService()
         self.execution_logs = []
@@ -195,6 +204,10 @@ class ReleaseChecker:
 
     def _update_tools(self):
         """Update the tools."""
+        if config.services.demo_mode:
+            self.logger.log("Demo mode enabled: skipping internal tools downloads.")
+            return
+            
         if self.update_tools:
             if self.start_psrv:
                 PsrvService.update_psrv()
@@ -202,6 +215,9 @@ class ReleaseChecker:
 
     def _get_jira_client(self):
         """Initialize the Jira service."""
+        if config.services.demo_mode:
+            return MockJiraService()
+
         return get_jira_service(
             server_url=config.services.jira.base_url,
             username=config.services.jira.email,
@@ -257,7 +273,7 @@ class ReleaseChecker:
              return None
              
         self.logger.log("Starting the PSRV... ", nl=False)
-        psrv = PsrvService.from_config()
+        psrv = MockPsrvService.from_config() if config.services.demo_mode else PsrvService.from_config()
         psrv.start()
         self.logger.log("Done!")
         self.logger.log(f"PSRV started with PID {psrv.pid}.")
@@ -275,11 +291,8 @@ class ReleaseChecker:
         """Perform all interactions with the PSRV API."""
         next_release_name_no_prefix = next_release.name[len(self.release_prefix) + 1:]
         
-        # We need a temporary instance to call the API methods if one wasn't created by start_psrv
-        # But actually _start_psrv_service returns an instance if started. 
-        # If not started, we still need to interact. 
-        # The cleanest way is to just create an instance from config since it's lightweight.
-        psrv = PsrvService.from_config()
+        # Try to use mock if demo mode
+        psrv = MockPsrvService.from_config() if config.services.demo_mode else PsrvService.from_config()
 
         with psrv.login() as session:
             self.logger.log("Logging into PSRV web interface... Done!")
@@ -404,7 +417,9 @@ class ReleaseChecker:
         tagged_people_text_block = ""
 
         # Get Lucca users
-        with LuccaCalendar(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
+        LuccaClass = MockLuccaCalendar if config.services.demo_mode else LuccaCalendar
+
+        with LuccaClass(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
             today_date = datetime.datetime.now(tz=datetime.UTC).date()
             absences = calendar.retrieve_between(today_date, today_date)
 

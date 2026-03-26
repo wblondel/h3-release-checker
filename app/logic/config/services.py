@@ -77,4 +77,5 @@ services = {
         "url": getenv("DASHBOARD_URL"),
         "help_url": getenv("DASHBOARD_HELP_URL"),
     },
+    "demo_mode": (getenv("DEMO_MODE", "False").lower() == "true"),
 }

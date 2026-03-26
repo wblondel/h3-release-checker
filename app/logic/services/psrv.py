@@ -54,6 +54,10 @@ class PsrvService:
     @classmethod
     def from_config(cls) -> Self:
         """Create a PsrvService instance from the global configuration."""
+        if getattr(config.services, "demo_mode", False):
+            from app.logic.services.mock_services import MockPsrvService
+            return MockPsrvService.from_config()
+
         psrv_config = config.services.psrv
         
         return cls(
@@ -262,6 +266,9 @@ class PsrvService:
         Args:
             instance: Instance of the class, or None to stop the class-level process.
         """
+        if getattr(config.services, "demo_mode", False):
+            return
+
         if instance is None or instance is cls:
             try:
                 f_pid = cls.get_file_pid()
@@ -319,6 +326,11 @@ class PsrvService:
         Raises:
             Any errors raised during file download or file movement operations.
         """
+        if getattr(config.services, "demo_mode", False):
+            import time
+            time.sleep(1)
+            return Path("/mock/dir/psrv.jar")
+
         psrv_latest_build_url = "https://psrv.pages.hsoftware.com/fmk2-psrv/jars/psrv-latest.jar"
 
         tmp_file = download_file(

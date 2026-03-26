@@ -10,6 +10,7 @@ from jira.resources import Version
 
 from app.logic.clients.jira_client import JiraClient
 from app.logic.enums.jira_custom_field import JiraCustomField
+from app.logic.config import config
 
 
 class JiraService:
@@ -123,6 +124,9 @@ def get_jira_service(
         options: dict[str, Any] | None = None,
 ) -> JiraService:
     """Get or create a cached Jira service instance."""
+    if getattr(config.services, "demo_mode", False):
+        from app.logic.services.mock_services import MockJiraService
+        return MockJiraService()
     return JiraService(server_url, auth_token, username, password, options)
 
 
