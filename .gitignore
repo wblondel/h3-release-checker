@@ -268,7 +268,3 @@ release_check/cli/commands/debug
 notes.md
 compose.override.yaml
 compose.registry.override.yaml
-.nicegui/
-conf/
-storage/
-vendor/
