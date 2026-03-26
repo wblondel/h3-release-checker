@@ -1,18 +1,19 @@
 """Tools Service Class."""
-import os
+import contextlib
 import platform
 import shutil
 import stat
 import zipfile
 from pathlib import Path
 from time import sleep
-from typing import Any, Optional
+from typing import Any
 
 import requests
 from packaging.version import parse
 from tqdm import tqdm
 
-from ...core.config import config
+from release_check.cli.core.config import config
+from release_check.cli.core.exceptions import JDKNotFoundError
 
 
 class ToolsService:
@@ -46,10 +47,9 @@ class ToolsService:
             to_cache=True,
         )
 
-        dst_dir: Path = config.filesystem.path / 'bin' / 'psrv'
-        new_file = cls._move_to_storage(tmp_file, dst_dir)
+        dst_dir: Path = config.filesystem.path / "bin" / "psrv"
 
-        return new_file
+        return cls._move_to_storage(tmp_file, dst_dir)
 
     @classmethod
     def update_java(cls) -> Path:
@@ -64,26 +64,39 @@ class ToolsService:
         The function handles file operations, ensuring the existing files are replaced properly,
         and cleans up temporary files once the process is complete.
 
-        Raises:
-            Exception: If no matching JDK package is found for the system.
-            ValueError: If the extracted contents of the downloaded archive are not as
-                expected (e.g., more than one folder or no folder at all).
-
         Returns:
             Path: The path to the updated JDK installation directory.
+
+        Raises:
+            JDKNotFoundError: If no matching JDK package is found for the system.
         """
-        temp_extract_path: Path = config.cache.path / 'bin' / 'zulu'
-        target_folder: Path = config.filesystem.path / 'bin' / 'zulu'
+        temp_extract_path: Path = config.cache.path / "bin" / "zulu"
+        target_folder: Path = config.filesystem.path / "bin" / "zulu"
 
         installed_package_uuid = cls._get_installed_zulu_package_uuid()
         latest_package = cls._fetch_latest_zulu_package()
 
         if not latest_package:
-            raise Exception("No matching JDK found for this system")
+            msg = "No matching JDK found for this system."
+            raise JDKNotFoundError(msg)
 
         if installed_package_uuid == latest_package["package_uuid"]:
             return target_folder
 
+        cls._install_java(latest_package, temp_extract_path, target_folder)
+
+        # Update package uuid file
+        Path(target_folder / ".package_uuid").write_text(latest_package["package_uuid"], encoding="utf-8")
+
+        return target_folder
+
+    @classmethod
+    def _install_java(cls, latest_package: dict[str, Any], temp_extract_path: Path, target_folder: Path) -> None:
+        """Download and install the Java package.
+
+        Raises:
+            ValueError: If the extracted contents of the downloaded archive are not as expected.
+        """
         file = cls._download_file(
             url=latest_package["download_url"],
             filename="zulu.zip",
@@ -96,19 +109,13 @@ class ToolsService:
         # Move folder in cache to storage
         extracted_contents = list(temp_extract_path.iterdir())
         if len(extracted_contents) != 1 or not extracted_contents[0].is_dir():
-            raise ValueError("Expected a single folder in the zip file")
+            msg = "Expected a single folder in the zip file"
+            raise ValueError(msg)
 
         jdk_folder: Path = extracted_contents[0]
 
-        print(f"Moving content to {target_folder}...")
         for item in jdk_folder.iterdir():
             destination = target_folder / item.name
-
-            # if destination.exists(follow_symlinks=False):
-            #     if destination.is_dir(follow_symlinks=False):
-            #         shutil.rmtree(destination)
-            #     else:
-            #         os.remove(destination)
 
             if destination.exists():
                 if destination.is_dir() and not destination.is_symlink():
@@ -122,7 +129,7 @@ class ToolsService:
             while True:
                 try:
                     shutil.move(item, destination)
-                except Exception:
+                except OSError:
                     sleep(1)
                 break
 
@@ -132,18 +139,12 @@ class ToolsService:
         while True:
             try:
                 shutil.rmtree(temp_extract_path)
-            except Exception:
+            except OSError:
                 sleep(1)
             break
 
-        # Update package uuid file
-        with open(target_folder / '.package_uuid', 'w') as f:
-            f.write(latest_package["package_uuid"])
-
-        return target_folder
-
     @classmethod
-    def _fetch_latest_zulu_package(cls) -> Optional[dict[str, Any]]:
+    def _fetch_latest_zulu_package(cls) -> dict[str, Any] | None:
         """Fetch the latest Zulu OpenJDK package metadata based on the host system's configuration and architecture.
 
         The method dynamically determines the operating system and machine architecture,
@@ -152,24 +153,21 @@ class ToolsService:
         Queries are made to fetch the latest available Zulu JRE package.
 
         Returns:
-            Optional[dict[str, Any]]: A dictionary containing metadata for the highest
+            dict[str, Any] | None: A dictionary containing metadata for the highest
             version of the Zulu package available, or `None` if the host system's
             OS or architecture is incompatible.
 
         Raises:
-            Exception: Raised if no matching JDK package is found based on the
+            JDKNotFoundError: Raised if no matching JDK package is found based on the
             queried criteria.
         """
         system = platform.system().lower()
         machine = platform.machine().lower()
 
         is_musl = False
-        if system == 'linux':
-            try:
-                with open('/etc/os-release', 'r') as f:
-                    is_musl = 'alpine' in f.read().lower()
-            except FileNotFoundError:
-                pass
+        if system == "linux":
+            with contextlib.suppress(FileNotFoundError):
+                is_musl = "alpine" in Path("/etc/os-release").read_text(encoding="utf-8").lower()
 
         if is_musl:
             system = "linux-musl"
@@ -178,16 +176,16 @@ class ToolsService:
             "linux": "linux-glibc",
             "linux-musl": "linux-musl",
             "darwin": "macos",
-            "windows": "windows"
+            "windows": "windows",
         }
 
         arch_mapping = {
-            'x86_64': 'x64',
-            'amd64': 'x64',
-            'i386': 'i686',
-            'i686': 'i686',
-            'aarch64': 'aarch64',
-            'arm64': 'aarch64'
+            "x86_64": "x64",
+            "amd64": "x64",
+            "i386": "i686",
+            "i686": "i686",
+            "aarch64": "aarch64",
+            "arm64": "aarch64",
         }
 
         os_key = os_mapping.get(system)
@@ -211,7 +209,6 @@ class ToolsService:
             "java_package_type": "jre",
             "javafx_bundled": "false",
             "crac_supported": "false",
-            # "crs_supported":"false",
             "latest": "true",
             "distro_version": "17",
             "release_status": "ga",
@@ -221,18 +218,18 @@ class ToolsService:
 
         r = requests.get(
             url=f"{cls.azul_metadata_api_base_url}/{cls.azul_zulu_package_metadata_endpoint}",
-            params=params
+            params=params,
+            timeout=30,
         ).json()
 
         if not r:
-            raise Exception("No matching JDK found for this system")
+            msg = f"No matching JDK found for this system: {os_key} {arch_key}"
+            raise JDKNotFoundError(msg)
 
-        highest_build = max(r, key=lambda x: parse('.'.join(map(str, x['distro_version']))))
-
-        return highest_build
+        return max(r, key=lambda x: parse(".".join(map(str, x["distro_version"]))))
 
     @staticmethod
-    def _download_file(url: str, filename: str, chunk_size=1024, to_cache=False) -> Path:
+    def _download_file(url: str, filename: str, chunk_size: int = 1024, *, to_cache: bool = False) -> Path:
         """Download a file from a given URL and saves it to a specified location.
 
         The file can be cached or directly saved to the filesystem based on the `to_cache` flag.
@@ -263,12 +260,12 @@ class ToolsService:
 
         filepath = bin_path / filename
 
-        with requests.get(url, stream=True) as response:
+        with requests.get(url, stream=True, timeout=60) as response:
             response.raise_for_status()
 
             total = int(response.headers.get("content-length", 0))
 
-            with open(filepath, "wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
+            with Path(filepath).open("wb") as file, tqdm(desc=filename, total=total, unit="iB", unit_scale=True,
                                                     unit_divisor=1024) as bar:
                 for chunk in response.iter_content(chunk_size=10 * chunk_size):
                     size = file.write(chunk)
@@ -291,7 +288,11 @@ class ToolsService:
         extract_path.mkdir(parents=True, exist_ok=True)
 
         def is_symlink(zip_info: zipfile.ZipInfo) -> bool:
-            """Check if a ZipInfo object represents a symlink."""
+            """Check if a ZipInfo object represents a symlink.
+
+            Returns:
+                bool: True if it is a symlink, False otherwise.
+            """
             return (zip_info.external_attr >> 16) & stat.S_IFLNK == stat.S_IFLNK
 
         def validate_symlink_target(symlink_path: Path, target: str) -> bool:
@@ -311,25 +312,24 @@ class ToolsService:
             # Check if the resolved path is still within the extract directory
             return str(target_path).startswith(str(extract_path))
 
-        with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+        with zipfile.ZipFile(zip_path, "r") as zip_ref:
             # First validate all symlinks
             for file in zip_ref.filelist:
                 if is_symlink(file):
                     target = zip_ref.read(file).decode()
                     symlink_path = extract_path / file.filename
                     if not validate_symlink_target(symlink_path, target):
-                        raise ValueError(
-                            f"Symlink {file.filename} with target {target} would point outside extraction directory"
-                        )
+                        msg = f"Symlink {file.filename} with target {target} would point outside extraction directory"
+                        raise ValueError(msg)
 
             # If we get here, all symlinks are safe
             total_size = sum(file.file_size for file in zip_ref.filelist)
 
             with tqdm(
                     total=total_size,
-                    unit='B',
+                    unit="B",
                     unit_scale=True,
-                    desc=f"Extracting {zip_path.name}"
+                    desc=f"Extracting {zip_path.name}",
             ) as pbar:
                 # Extract each file while updating the progress bar
                 for file in zip_ref.filelist:
@@ -342,7 +342,7 @@ class ToolsService:
                         if link_path.exists() or link_path.is_symlink():
                             link_path.unlink()
                         # Create the symlink
-                        os.symlink(target, link_path)
+                        Path(link_path).symlink_to(target)
                     else:
                         zip_ref.extract(file, extract_path)
 
@@ -351,8 +351,7 @@ class ToolsService:
 
                         if perms:
                             extracted_path = extract_path / file.filename
-                            os.chmod(extracted_path, perms)
-                            # os.chmod(extracted_path, perms + stat.S_IWRITE)
+                            Path(extracted_path).chmod(perms)
 
                     pbar.update(file.file_size)
 
@@ -382,7 +381,7 @@ class ToolsService:
         return new_file
 
     @staticmethod
-    def _get_installed_zulu_package_uuid() -> Optional[str]:
+    def _get_installed_zulu_package_uuid() -> str | None:
         """Fetch the UUID of the installed Zulu package.
 
         This function retrieves the UUID of the installed Zulu package by
@@ -392,15 +391,13 @@ class ToolsService:
         represents the package's UUID.
 
         Returns:
-            Optional[str]: The UUID of the installed Zulu package if the file
+            str | None: The UUID of the installed Zulu package if the file
             exists; otherwise `None`.
         """
-        target_folder: Path = config.filesystem.path / 'bin' / 'zulu'
-        package_uuid_file = target_folder / '.package_uuid'
+        target_folder: Path = config.filesystem.path / "bin" / "zulu"
+        package_uuid_file = target_folder / ".package_uuid"
 
         if not package_uuid_file.is_file():
             return None
 
-        version = package_uuid_file.read_text()
-
-        return version
+        return package_uuid_file.read_text()

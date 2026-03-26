@@ -2,7 +2,7 @@
 import platform
 from pathlib import Path
 
-from ...core.config import config
+from release_check.cli.core.config import config
 
 
 def get_java_exec_path() -> Path:
@@ -19,7 +19,7 @@ def get_java_exec_path() -> Path:
 
     java_exec = "java.exe" if system == "windows" else "java"
 
-    return config.filesystem.path / 'bin' / 'zulu' / 'bin' / java_exec
+    return config.filesystem.path / "bin" / "zulu" / "bin" / java_exec
 
 
 def get_psrv_jar_path() -> Path:
@@ -32,4 +32,4 @@ def get_psrv_jar_path() -> Path:
     Returns:
         Path: The full file path to the 'psrv.jar' file.
     """
-    return config.filesystem.path / 'bin' / 'psrv' / 'psrv.jar'
+    return config.filesystem.path / "bin" / "psrv" / "psrv.jar"

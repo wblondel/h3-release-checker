@@ -4,9 +4,11 @@ This module defines the `DotDict` class, which extends the standard dictionary
 to allow attribute-style access for its keys. Nested dictionaries are automatically
 converted to `DotDict` instances for consistent access.
 """
+from collections import UserDict
+from typing import Any
 
 
-class DotDict(dict):
+class DotDict(UserDict):
     """A dictionary that supports dot notation access to nested dictionaries.
 
     This class extends the built-in `dict` to allow accessing dictionary keys
@@ -21,7 +23,7 @@ class DotDict(dict):
         'subvalue'
     """
 
-    def __getattr__(self, key):
+    def __getattr__(self, key: str) -> Any:  # noqa: ANN401
         """Retrieve the value associated with a key, supporting nested access.
 
         Args:
@@ -32,12 +34,34 @@ class DotDict(dict):
             it is converted to a `DotDict` instance.
 
         Raises:
-            KeyError: If the key does not exist in the dictionary.
+            AttributeError: If the key does not exist.
         """
-        value = self[key]
+        # UserDict stores the actual dictionary in self.data
+        if key not in self.data:
+            msg = f"'DotDict' object has no attribute '{key}'"
+            raise AttributeError(msg)
+
+        value = self.data[key]
         if isinstance(value, dict):
             return DotDict(value)
         return value
 
-    __setattr__ = dict.__setitem__
-    __delattr__ = dict.__delitem__
+    def __setattr__(self, key: str, value: Any) -> None:  # noqa: ANN401
+        """Set the value associated with a key."""
+        if key == "data":
+            # Allow setting the internal 'data' attribute of UserDict
+            super().__setattr__(key, value)
+        else:
+            self.data[key] = value
+
+    def __delattr__(self, key: str) -> None:
+        """Delete the value associated with a key.
+
+        Raises:
+            AttributeError: If the key does not exist.
+        """
+        try:
+            del self.data[key]
+        except KeyError as e:
+            msg = f"'DotDict' object has no attribute '{key}'"
+            raise AttributeError(msg) from e
