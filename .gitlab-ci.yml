@@ -1,5 +1,5 @@
 default:
-  image: docker:28.3.1
+  image: docker:29.3.1
   before_script:
     - docker info
 
@@ -10,7 +10,7 @@ stages:
 build:
   stage: build
   script:
-    - docker build -t h3-release-checker .
+    - docker build -f docker/Dockerfile -t h3-release-checker .
     - mkdir -p docker-cache
     - docker save h3-release-checker:latest -o docker-cache/image.tar
   artifacts:
