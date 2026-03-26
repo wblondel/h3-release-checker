@@ -1,15 +1,14 @@
 """PSRV Service Class."""
 import os
-import subprocess
+import subprocess  # noqa: S404
 from pathlib import Path
-from typing import Optional
 
 import psutil
 import requests
 from psutil import NoSuchProcess
 from requests import RequestException
 
-from ...core.config import config
+from release_check.cli.core.config import config
 
 
 class PsrvService:
@@ -29,6 +28,7 @@ class PsrvService:
             setup: str,
             artifactory_host: str,
             remote_repository: str,
+            *,
             open_browser: bool,
     ):
         """Initialize the PSRV service."""
@@ -51,37 +51,36 @@ class PsrvService:
         """Start the PSRV."""
         env = os.environ.copy()
         self.horizon_home_path.mkdir(parents=True, exist_ok=True)
-        env['HORIZON_HOME'] = str(self.horizon_home_path.resolve())
+        env["HORIZON_HOME"] = str(self.horizon_home_path.resolve())
 
         java_path_resolved = self.java_path.resolve()
         psrv_path_resolved = self.psrv_path.resolve()
 
         command = [
             java_path_resolved,
-            '-DredirectOutput=false',
-            '-Dfile.encoding=UTF-8',
-            # '-Ddebug=true',
-            '-jar', psrv_path_resolved,
-            '-shallowClone', 'true',  # default is true
-            '-serverUrl', self.server_url,
-            '-httpPort', str(self.http_port),
-            '-agentPort', str(self.agent_port),
-            '-websocketPort', str(self.websocket_port),
-            '-env', self.env,
-            '-sshPrivateKey', self.ssh_private_key,
-            '-setup', self.setup,
-            '-artifactoryHost', self.artifactory_host,
-            '-remoteRepository', self.remote_repository,
-            '-openBrowser', str(self.open_browser).lower(),
+            "-DredirectOutput=false",
+            "-Dfile.encoding=UTF-8",
+            # To enable debug mode: -Ddebug=true,
+            "-jar", psrv_path_resolved,
+            "-shallowClone", "true",  # default is true
+            "-serverUrl", self.server_url,
+            "-httpPort", str(self.http_port),
+            "-agentPort", str(self.agent_port),
+            "-websocketPort", str(self.websocket_port),
+            "-env", self.env,
+            "-sshPrivateKey", self.ssh_private_key,
+            "-setup", self.setup,
+            "-artifactoryHost", self.artifactory_host,
+            "-remoteRepository", self.remote_repository,
+            "-openBrowser", str(self.open_browser).lower(),
         ]
 
-        process = subprocess.Popen(
+        process = subprocess.Popen(  # noqa: S603
             command,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             stdin=subprocess.PIPE,
             start_new_session=True,
-            # creationflags=subprocess.DETACHED_PROCESS,
             env=env,
         )
 
@@ -103,14 +102,14 @@ class PsrvService:
         """
         try:
             r = requests.get(self.server_url, timeout=0.2)
-
-            if r.status_code == 200:
-                return True
+            r.raise_for_status()
         except RequestException:
             return False
+        else:
+            return True
 
     @property
-    def pid(self) -> Optional[int]:
+    def pid(self) -> int | None:
         """Return the process ID of the associated process.
 
         This property retrieves the PID of the instance's associated process
@@ -118,7 +117,7 @@ class PsrvService:
         If no process exists, the property returns None.
 
         Returns:
-            Optional[int]: The process ID of the associated process, or None if
+            int | None: The process ID of the associated process, or None if
                             no process is assigned.
         """
         instance_pid = None
@@ -149,15 +148,13 @@ class PsrvService:
 
                 p = psutil.Process(f_pid)
                 p.terminate()
-            except NoSuchProcess as e:
-                print(e)
+            except NoSuchProcess:
                 pass
             finally:
-                pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
+                pid_path: Path = config.filesystem.path / "data" / "psrv" / "server" / "var" / "psrv.pid"
                 pid_path.unlink(missing_ok=True)
-        else:
-            if instance.process:
-                instance.process.terminate()  # SIGTERM
+        elif instance.process:
+            instance.process.terminate()  # SIGTERM
 
     @classmethod
     def get_file_pid(cls) -> int | None:
@@ -168,15 +165,15 @@ class PsrvService:
         If the file is not present, it returns None.
 
         Returns:
-            Optional[int]: The PID of the PSRV if the file exists and contains a valid PID;
+            int | None: The PID of the PSRV if the file exists and contains a valid PID;
             otherwise, None.
         """
-        pid_path: Path = config.filesystem.path / 'data' / 'psrv' / 'server' / 'var' / 'psrv.pid'
+        pid_path: Path = config.filesystem.path / "data" / "psrv" / "server" / "var" / "psrv.pid"
 
         file_pid = None
 
         if pid_path.is_file():
-            with pid_path.open('r') as f:
+            with pid_path.open("r", encoding="utf-8") as f:
                 file_pid = int(f.readline().strip())
 
         return file_pid

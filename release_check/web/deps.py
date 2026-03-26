@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -11,14 +12,22 @@ def get_templates(request: Request) -> Jinja2Templates:
     return request.app.state.templates
 
 
-def get_session():
-    """FastAPI dependency for routes."""
+def get_session() -> Iterator[Session]:
+    """FastAPI dependency for routes.
+
+    Yields:
+        Session: A thread-safe database session.
+    """
     with Session(engine) as session:
         yield session
 
 
-def get_direct_session():
-    """Direct session factory for scheduled tasks."""
+def get_direct_session() -> Session:
+    """Direct session factory for scheduled tasks.
+
+    Returns:
+        Session: A new, independent database session instance.
+    """
     return Session(engine)
 
 

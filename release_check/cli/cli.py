@@ -11,7 +11,6 @@ from release_check.cli.core.config import config
 @click.group()
 def cli():
     """Automated delivery manager CLI."""
-    pass
 
 
 def main():
@@ -23,10 +22,7 @@ def main():
     Raises:
         Any exception raised during directory creation or command registration.
     """
-    try:
-        _create_directories()
-    except Exception:
-        pass
+    _create_directories()
 
     cli()
 

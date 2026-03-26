@@ -1,22 +1,23 @@
 import importlib.metadata
+from importlib.metadata import PackageNotFoundError
 
 from fastapi import APIRouter, Request
 from sqlmodel import select
 from starlette.responses import HTMLResponse
 
-from ... import deps
-from ...api.v1.endpoints.tasks import check_if_exists
-from ...api.v1.models import Task
-from ...deps import SessionDep
+from release_check.web import deps
+from release_check.web.api.v1.endpoints.tasks import check_if_exists
+from release_check.web.api.v1.models import Task
+from release_check.web.deps import SessionDep
 
 try:
     package_version = importlib.metadata.version("release-check")
-except Exception:
+except PackageNotFoundError:
     package_version = ""
 
 home_router = APIRouter(
-    tags=['index'],
-    responses={404: {"description": "Not found"}}
+    tags=["index"],
+    responses={404: {"description": "Not found"}},
 )
 
 

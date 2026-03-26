@@ -16,7 +16,8 @@ Example:
 
 from dotenv import load_dotenv
 
-from ..utils.dotdict import DotDict
+from release_check.cli.core.utils.dotdict import DotDict
+
 from .cache import cache
 from .filesystem import filesystem
 from .log import log
@@ -25,8 +26,8 @@ from .services import services
 load_dotenv()
 
 config = DotDict({
-    'cache': cache,
-    'filesystem': filesystem,
-    'log': log,
-    'services': services
+    "cache": cache,
+    "filesystem": filesystem,
+    "log": log,
+    "services": services,
 })

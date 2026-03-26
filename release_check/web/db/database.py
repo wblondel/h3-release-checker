@@ -3,18 +3,17 @@ import sqlite3
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine, select
 
-from ..api.v1.models import Task
-from ..core.config import settings
+from release_check.web.api.v1.models import Task
+from release_check.web.core.config import settings
 
 engine = create_engine(
     settings.get_database_url(),
     connect_args=settings.get_database_connect_args(),
-    poolclass=StaticPool
+    poolclass=StaticPool,
 )
 
 
-# Alternative approach using engine events
-def setup_sqlite_for_wal(dbapi_connection, connection_record):
+def setup_sqlite_for_wal(dbapi_connection, _connection_record):
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL")

@@ -5,9 +5,9 @@ import threading
 from fastapi import APIRouter
 
 server_router = APIRouter(
-    prefix='/server',
-    tags=['server'],
-    responses={404: {"description": "Not found"}}
+    prefix="/server",
+    tags=["server"],
+    responses={404: {"description": "Not found"}},
 )
 
 
@@ -16,7 +16,7 @@ def restart_server():
     threading.Timer(1.0, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()
 
 
-@server_router.post('/restart')
+@server_router.post("/restart")
 async def restart():
     """Endpoint to restart the Uvicorn server."""
     # Trigger restart in a separate thread
@@ -24,7 +24,7 @@ async def restart():
     return {"message": "Server is restarting..."}
 
 
-@server_router.get('/health')
+@server_router.get("/health")
 async def health():
     """Endpoint to check whether the server is up and running."""
     return {"message": "Server is up and running"}
