@@ -37,7 +37,7 @@ release-check = "release_check.cli.cli:main"
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.14.10"
+ruff = "^0.15.7"
 pyclean = "^3.4.0"
 
 [build-system]
@@ -65,6 +65,11 @@ ignore = [
     "PLR0914",
     "RUF100",
     "PLC0415",
+    "D104",
+    "D103",
+    "D100",
+    "D102",
+    "D101",
 ]
 
 [tool.ruff.lint.pydocstyle]
