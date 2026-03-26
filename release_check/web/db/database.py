@@ -2,6 +2,7 @@
 import sqlite3
 import typing
 
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine, select
 
@@ -30,7 +31,6 @@ def setup_sqlite_for_wal(dbapi_connection: typing.Any, _connection_record: typin
 # Shared database creation method
 def create_db_and_tables() -> None:
     """Create database and tables."""
-    from sqlalchemy import event
     event.listen(engine, "connect", setup_sqlite_for_wal)
 
     SQLModel.metadata.create_all(engine)
