@@ -4,7 +4,7 @@ import sys
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
-from sqlmodel import select, Session
+from sqlmodel import Session, select
 
 from release_check.cli.cli import cli
 from release_check.web.api.v1.models import Task, TaskCreate
