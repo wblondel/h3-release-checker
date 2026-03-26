@@ -1,7 +1,9 @@
 services:
   app:
+    platform: linux/amd64
     build:
       context: .
+      dockerfile: docker/Dockerfile
       target: production
     restart: always
     environment:
@@ -15,8 +17,10 @@ services:
       - prod
 
   app-dev:
+    platform: linux/amd64
     build:
       context: .
+      dockerfile: docker/Dockerfile
       target: development
     restart: always
     environment:
@@ -29,3 +33,16 @@ services:
       - ./.env.docker:/app/.env:ro
     profiles:
       - dev
+
+  app-registry:
+    image: docker-registry.hsoftware.com:5000/tools/h3-release-checker:latest
+    restart: always
+    environment:
+      - HOME=/home/appuser
+      - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
+    ports:
+      - "14080:8000"
+    volumes:
+      - ./.env.docker:/app/.env:ro
+    profiles:
+      - registry

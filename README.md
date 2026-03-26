@@ -118,9 +118,8 @@ Make sure you connected to our Gitlab server at least once on your host machine,
 
 5. Configure Docker Compose:
    ```bash
-   cp compose.override.yaml.example compose.override.yaml
-   cp compose.registry.override.yaml.example compose.registry.override.yaml
-   # Edit both files with appropriate volume paths and UID/GID.
+   cp docker/compose.override.yaml.example compose.override.yaml
+   # Edit with appropriate volume paths and UID/GID.
    ```
 
 6. Configure environment variables:
@@ -138,7 +137,7 @@ Make sure you connected to our Gitlab server at least once on your host machine,
    ```
    or, using the image from the registry:
    ```bash
-   docker compose -f compose.registry.yaml -f compose.registry.override.yaml up -d
+   docker compose --profile registry up -d
    ```
 
 ## Commands
@@ -288,12 +287,11 @@ This project runs on the `dashupgrade` server.
    mkdir $HOME/h3-releases-auto-follow-up && cd $HOME/h3-releases-auto-follow-up
    ```
 
-4. Follow steps 2 to 6 of "Local Development Setup (with Docker)", 
-   using only the `compose.registry.yaml` and `compose.registry.override.yaml` files from the repository.
+4. Follow steps 2 to 6 of "Local Development Setup (with Docker)".
 
 5. Start the frontend:
    ```bash
-   docker compose up -d
+   docker compose --profile registry up -d
    ```
 
 ## Additional Information

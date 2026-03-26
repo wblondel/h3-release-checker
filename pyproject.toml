@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
 ]
-requires-python = '>=3.12,<3.14'
+requires-python = '>=3.12,<3.15'
 dependencies = [
     'jira (>=3.10.5,<4.0.0)',
     'click (>=8.3.1,<9.0.0)',
@@ -29,7 +29,8 @@ dependencies = [
     "jinja2 (>=3.1.6,<4.0.0)",
     "apscheduler (>=3.11.2,<4.0.0)",
     "lucca @ git+https://gitlab.hsoftware.com/bdeckmyn/lucca.git@v0.4.0",
-    "boltons (>=25.0.0,<26.0.0)"
+    "boltons (>=25.0.0,<26.0.0)",
+    "pygount (>=3.1.0,<4.0.0)"
 ]
 
 [project.scripts]
