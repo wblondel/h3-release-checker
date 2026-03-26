@@ -13,7 +13,6 @@ npm-debug.log
 yarn-debug.log
 
 # Go specific
-/vendor/
 *.test
 .go-cache/
 
@@ -53,10 +52,8 @@ config.local.*
 
 # Project-specific patterns
 docs/
-Dockerfile*
 docker-compose*
 compose.yaml
-compose.override.yaml.example
 compose.override.yaml
 tmp/
 temp/
@@ -67,7 +64,3 @@ draft/
 storage/
 gen_readme.ps1
 notes.md
-
-# Exclude specific files or directories if needed
-!important_file.py
-!keep_this_directory/
