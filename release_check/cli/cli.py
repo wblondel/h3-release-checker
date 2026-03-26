@@ -9,11 +9,11 @@ from release_check.cli.core.config import config
 
 
 @click.group()
-def cli():
+def cli() -> None:
     """Automated delivery manager CLI."""
 
 
-def main():
+def main() -> None:
     """Initialize CLI commands and set up the application environment.
 
     It prepares the necessary directories and adds command groups to the CLI
@@ -27,7 +27,7 @@ def main():
     cli()
 
 
-def _create_directories():
+def _create_directories() -> None:
     """Create the necessary directories for logging, filesystem, and cache operations.
 
     This function ensures the required directories exist by creating them with the
@@ -36,9 +36,6 @@ def _create_directories():
     Each directory is created with permissions allowing the owner to read, write,
     and execute, and the group to read and execute. If the directories already exist,
     the function does nothing.
-
-    Returns:
-        None
     """
     Path(config.log.path).mkdir(
         mode=0o760,

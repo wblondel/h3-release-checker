@@ -3,6 +3,7 @@ import base64
 import datetime
 import sys
 from time import sleep
+from typing import Any
 from urllib.parse import urljoin
 
 import click
@@ -54,8 +55,12 @@ def check(  # noqa: PLR0917
         push_commit: bool,  # noqa: FBT001
         reply_to_message_id: str,
         show_done_each_step: bool,  # noqa: FBT001
-):
-    """Check release."""
+) -> None:
+    """Check release.
+
+    Raises:
+        ClickException: If an error is encountered while communicating with JIRA.
+    """
     nl = not show_done_each_step
 
     # <editor-fold desc="Update the tools">
@@ -502,13 +507,13 @@ def check(  # noqa: PLR0917
     table.add_rows(tickets_summary)
     table.none_format = ""
 
-    def format_optional_boolean(_f, v):
+    def format_optional_boolean(_f: str, v: bool | None) -> str:  # noqa: FBT001
         return "Y" if v is True else "N" if v is False else "N/A"
 
-    def format_boolean(_f, v):
+    def format_boolean(_f: str, v: bool) -> str:  # noqa: FBT001
         return "Y" if v else "N"
 
-    def format_list(_f, v):
+    def format_list(_f: str, v: list[str] | None) -> str:
         return ", ".join(v) if v else ""
 
     table.custom_format = {
@@ -913,7 +918,7 @@ def check(  # noqa: PLR0917
     # </editor-fold>
 
 
-def _get_invalid_packages(ticket_packages, release_package_rules):
+def _get_invalid_packages(ticket_packages: list[str] | None, release_package_rules: list[str]) -> list[str]:
     if not release_package_rules:
         return ticket_packages
 
@@ -927,7 +932,7 @@ def _get_invalid_packages(ticket_packages, release_package_rules):
     ]
 
 
-def _tickets_list_to_formatted_string(ticket_ids, *, with_link=False):
+def _tickets_list_to_formatted_string(ticket_ids: list[str], *, with_link: bool = False) -> str:
     return ", ".join(
         [
             f"[{ticket_id}]({urljoin(config.services.jira.base_url, f'browse/{ticket_id}')})" if with_link
@@ -937,8 +942,12 @@ def _tickets_list_to_formatted_string(ticket_ids, *, with_link=False):
     ) if ticket_ids else ""
 
 
-def _entity_already_exists(entities, new_entity):
-    """Check if an entity with the same mentioned ID already exists in the list."""
+def _entity_already_exists(entities: list[dict], new_entity: dict) -> bool:
+    """Check if an entity with the same mentioned ID already exists in the list.
+
+    Returns:
+        bool: True if it exists, False otherwise.
+    """
     return any(
         entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id")
         for entity in entities
@@ -946,7 +955,11 @@ def _entity_already_exists(entities, new_entity):
 
 
 def _create_mention_entity(display_name: str, upn: str) -> dict:
-    """Create a mention entity for Teams messaging."""
+    """Create a mention entity for Teams messaging.
+
+    Returns:
+        dict: The created entity.
+    """
     return {
         "type": "mention",
         "text": f"<at>{display_name}</at>",
@@ -958,7 +971,11 @@ def _create_mention_entity(display_name: str, upn: str) -> dict:
 
 
 def _add_entity_to_tagged_people(entity: dict, entities: list, tagged_people_text_block: str) -> str:
-    """Add entity to the tagged people list if it doesn't already exist."""
+    """Add entity to the tagged people list if it doesn't already exist.
+
+    Returns:
+        str: The updated text block.
+    """
     if not _entity_already_exists(entities, entity):
         if tagged_people_text_block:
             tagged_people_text_block += ", "
@@ -970,7 +987,11 @@ def _add_entity_to_tagged_people(entity: dict, entities: list, tagged_people_tex
 
 
 def _add_display_name_to_tagged_people(display_name: str, tagged_people_text_block: str) -> str:
-    """Add display name to tagged people text block if not already present."""
+    """Add display name to tagged people text block if not already present.
+
+    Returns:
+        str: The updated text block.
+    """
     if display_name not in tagged_people_text_block:
         if tagged_people_text_block:
             tagged_people_text_block += ", "
@@ -978,8 +999,12 @@ def _add_display_name_to_tagged_people(display_name: str, tagged_people_text_blo
     return tagged_people_text_block
 
 
-def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block: str, ldap) -> str:
-    """Process QC assignee or code reviewer for a ticket."""
+def _process_ticket_reviewer(reviewer: Any, entities: list, tagged_people_text_block: str, ldap: Any) -> str:  # noqa: ANN401
+    """Process QC assignee or code reviewer for a ticket.
+
+    Returns:
+        str: The updated text block.
+    """
     if not reviewer:
         return tagged_people_text_block
 
@@ -999,8 +1024,12 @@ def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block:
     return tagged_people_text_block
 
 
-def _create_table_row(assignee, assignee_data) -> dict:
-    """Create a table row for the assignee data."""
+def _create_table_row(assignee: Any, assignee_data: dict) -> dict:  # noqa: ANN401
+    """Create a table row for the assignee data.
+
+    Returns:
+        dict: A dictionary representing the row.
+    """
     return {
         "type": "TableRow",
         "cells": [
@@ -1080,7 +1109,7 @@ def _create_table_from_list_of_dicts(
     return table
 
 
-def _get_upn_from_email(email_address, ldap_service):
+def _get_upn_from_email(email_address: str, ldap_service: Any) -> str | None:  # noqa: ANN401
     upn = None
 
     search_result = ldap_service.get_users_by_email(email_address)

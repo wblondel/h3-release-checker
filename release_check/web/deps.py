@@ -1,3 +1,4 @@
+"""Module processing."""
 from collections.abc import Iterator
 from typing import Annotated
 
@@ -9,6 +10,11 @@ from .db.database import engine
 
 
 def get_templates(request: Request) -> Jinja2Templates:
+    """Get templates.
+
+    Returns:
+        Jinja2Templates: The template object.
+    """
     return request.app.state.templates
 
 

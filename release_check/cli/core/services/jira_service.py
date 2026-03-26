@@ -22,7 +22,7 @@ class JiraService:
             username: str | None = None,
             password: str | None = None,
             options: dict[str, Any] | None = None,
-    ):
+    ) -> None:
         """Initialize Jira service with either token or username/password authentication.
 
         Args:
@@ -31,6 +31,10 @@ class JiraService:
             username: Username for basic authentication
             password: Password for basic authentication
             options: Specify the server and properties this Jira client will use
+
+        Raises:
+            ValueError: If neither token nor username/password are provided.
+            ClickException: For Jira authentication or connection errors.
         """
         try:
             if auth_token:
@@ -65,6 +69,9 @@ class JiraService:
 
         Returns:
             Issue
+
+        Raises:
+            ClickException: If the issue does not exist or fetching fails.
         """
         try:
             return self.client.issue(issue_key)
@@ -278,7 +285,7 @@ class JiraService:
         if url is None:
             return None
 
-        return self.client._session.get(url).content
+        return self.client._session.get(url).content  # noqa: SLF001
 
 
 @lru_cache

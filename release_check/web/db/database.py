@@ -1,4 +1,6 @@
+"""Module processing."""
 import sqlite3
+import typing
 
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine, select
@@ -13,7 +15,8 @@ engine = create_engine(
 )
 
 
-def setup_sqlite_for_wal(dbapi_connection, _connection_record):
+def setup_sqlite_for_wal(dbapi_connection: typing.Any, _connection_record: typing.Any) -> None:  # noqa: ANN401
+    """Set up SQLite for WAL mode."""
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL")
@@ -25,14 +28,16 @@ def setup_sqlite_for_wal(dbapi_connection, _connection_record):
 
 
 # Shared database creation method
-def create_db_and_tables():
+def create_db_and_tables() -> None:
+    """Create database and tables."""
     from sqlalchemy import event
     event.listen(engine, "connect", setup_sqlite_for_wal)
 
     SQLModel.metadata.create_all(engine)
 
 
-def set_running_tasks_as_cancelled(get_direct_session):
+def set_running_tasks_as_cancelled(get_direct_session: typing.Callable) -> None:
+    """Set running tasks as cancelled."""
     session = get_direct_session()
 
     stmt = select(Task).where(Task.status == "running")

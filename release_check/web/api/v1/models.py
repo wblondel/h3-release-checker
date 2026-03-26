@@ -1,3 +1,4 @@
+"""Module processing."""
 import uuid
 from datetime import datetime
 
@@ -9,11 +10,15 @@ from sqlmodel import Field, SQLModel
 
 @declarative_mixin
 class UUIDFieldMixin(BaseModel):
+    """Mixin to provide a UUID primary key field."""
+
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
 
 
 @declarative_mixin
 class CreatedAtFieldsMixin(BaseModel):
+    """Mixin to provide a created_at timestamp field."""
+
     created_at: datetime = Field(
         sa_column_kwargs={
             "server_default": text("CURRENT_TIMESTAMP"),
@@ -23,6 +28,8 @@ class CreatedAtFieldsMixin(BaseModel):
 
 @declarative_mixin
 class UpdatedAtFieldsMixin(BaseModel):
+    """Mixin to provide an updated_at timestamp field."""
+
     updated_at: datetime = Field(
         sa_column_kwargs={
             "server_default": text("CURRENT_TIMESTAMP"),
@@ -32,6 +39,8 @@ class UpdatedAtFieldsMixin(BaseModel):
 
 
 class Task(SQLModel, UUIDFieldMixin, CreatedAtFieldsMixin, UpdatedAtFieldsMixin, table=True):
+    """Database model for tasks."""
+
     __tablename__ = "tasks"
 
     status: str = Field(index=True)
@@ -41,6 +50,8 @@ class Task(SQLModel, UUIDFieldMixin, CreatedAtFieldsMixin, UpdatedAtFieldsMixin,
 
 
 class TaskCreate(SQLModel, table=False):
+    """Model for creating tasks via the API."""
+
     group: str
     command: str
     args: list[str] | None

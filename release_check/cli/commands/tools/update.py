@@ -10,7 +10,7 @@ from release_check.cli.core.services.tools_service import ToolsService
                 type=click.Choice(["java", "psrv"]),
                 nargs=-1,
                 )
-def update(names: tuple[str, ...]):
+def update(names: tuple[str, ...]) -> None:
     """Update the given tools."""
     if "java" in names or not names:
         click.echo("Installing Java...")

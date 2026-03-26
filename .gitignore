@@ -271,3 +271,4 @@ compose.registry.override.yaml
 storage/
 .nicegui/
 conf/
+vendor/

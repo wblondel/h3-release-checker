@@ -50,7 +50,7 @@ def _start_psrv() -> PsrvService:
                 type=click.Choice(["psrv"]),
                 nargs=1,
                 )
-def start(name):
+def start(name: str) -> None:
     """Start the given tool."""
     if "psrv" in name:
         _start_psrv()

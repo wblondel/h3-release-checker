@@ -23,7 +23,7 @@ class DotDict(UserDict):
         'subvalue'
     """
 
-    def __getattr__(self, key: str) -> Any:
+    def __getattr__(self, key: str) -> Any:  # noqa: ANN401
         """Retrieve the value associated with a key, supporting nested access.
 
         Args:
@@ -34,7 +34,7 @@ class DotDict(UserDict):
             it is converted to a `DotDict` instance.
 
         Raises:
-            KeyError: If the key does not exist in the dictionary.
+            AttributeError: If the key does not exist.
         """
         # UserDict stores the actual dictionary in self.data
         if key not in self.data:
@@ -46,7 +46,7 @@ class DotDict(UserDict):
             return DotDict(value)
         return value
 
-    def __setattr__(self, key: str, value: Any) -> None:
+    def __setattr__(self, key: str, value: Any) -> None:  # noqa: ANN401
         """Set the value associated with a key."""
         if key == "data":
             # Allow setting the internal 'data' attribute of UserDict
@@ -55,7 +55,11 @@ class DotDict(UserDict):
             self.data[key] = value
 
     def __delattr__(self, key: str) -> None:
-        """Delete the value associated with a key."""
+        """Delete the value associated with a key.
+
+        Raises:
+            AttributeError: If the key does not exist.
+        """
         try:
             del self.data[key]
         except KeyError as e:

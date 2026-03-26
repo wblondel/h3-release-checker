@@ -64,13 +64,11 @@ class ToolsService:
         The function handles file operations, ensuring the existing files are replaced properly,
         and cleans up temporary files once the process is complete.
 
-        Raises:
-            Exception: If no matching JDK package is found for the system.
-            ValueError: If the extracted contents of the downloaded archive are not as
-                expected (e.g., more than one folder or no folder at all).
-
         Returns:
             Path: The path to the updated JDK installation directory.
+
+        Raises:
+            JDKNotFoundError: If no matching JDK package is found for the system.
         """
         temp_extract_path: Path = config.cache.path / "bin" / "zulu"
         target_folder: Path = config.filesystem.path / "bin" / "zulu"
@@ -94,7 +92,11 @@ class ToolsService:
 
     @classmethod
     def _install_java(cls, latest_package: dict[str, Any], temp_extract_path: Path, target_folder: Path) -> None:
-        """Download and install the Java package."""
+        """Download and install the Java package.
+
+        Raises:
+            ValueError: If the extracted contents of the downloaded archive are not as expected.
+        """
         file = cls._download_file(
             url=latest_package["download_url"],
             filename="zulu.zip",
@@ -156,7 +158,7 @@ class ToolsService:
             OS or architecture is incompatible.
 
         Raises:
-            Exception: Raised if no matching JDK package is found based on the
+            JDKNotFoundError: Raised if no matching JDK package is found based on the
             queried criteria.
         """
         system = platform.system().lower()
@@ -227,7 +229,7 @@ class ToolsService:
         return max(r, key=lambda x: parse(".".join(map(str, x["distro_version"]))))
 
     @staticmethod
-    def _download_file(url: str, filename: str, chunk_size=1024, *, to_cache=False) -> Path:
+    def _download_file(url: str, filename: str, chunk_size: int = 1024, *, to_cache: bool = False) -> Path:
         """Download a file from a given URL and saves it to a specified location.
 
         The file can be cached or directly saved to the filesystem based on the `to_cache` flag.
@@ -286,7 +288,11 @@ class ToolsService:
         extract_path.mkdir(parents=True, exist_ok=True)
 
         def is_symlink(zip_info: zipfile.ZipInfo) -> bool:
-            """Check if a ZipInfo object represents a symlink."""
+            """Check if a ZipInfo object represents a symlink.
+
+            Returns:
+                bool: True if it is a symlink, False otherwise.
+            """
             return (zip_info.external_attr >> 16) & stat.S_IFLNK == stat.S_IFLNK
 
         def validate_symlink_target(symlink_path: Path, target: str) -> bool:

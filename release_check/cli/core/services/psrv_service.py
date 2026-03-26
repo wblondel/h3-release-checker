@@ -2,6 +2,7 @@
 import os
 import subprocess  # noqa: S404
 from pathlib import Path
+from typing import Any
 
 import psutil
 import requests
@@ -30,7 +31,7 @@ class PsrvService:
             remote_repository: str,
             *,
             open_browser: bool,
-    ):
+    ) -> None:
         """Initialize the PSRV service."""
         self.java_path = java_path
         self.psrv_path = psrv_path
@@ -47,10 +48,9 @@ class PsrvService:
         self.remote_repository = remote_repository
         self.open_browser = open_browser
 
-    def start(self):
+    def start(self) -> None:
         """Start the PSRV."""
         env = os.environ.copy()
-        self.horizon_home_path.mkdir(parents=True, exist_ok=True)
         env["HORIZON_HOME"] = str(self.horizon_home_path.resolve())
 
         java_path_resolved = self.java_path.resolve()
@@ -86,7 +86,7 @@ class PsrvService:
 
         self.process = process
 
-    def is_healthy(self):
+    def is_healthy(self) -> bool:
         """Check the health status of the PSRV.
 
         This method attempts to send a GET request to the configured server URL
@@ -128,7 +128,7 @@ class PsrvService:
         return instance_pid
 
     @classmethod
-    def stop(cls, instance=None):
+    def stop(cls, instance: Any = None) -> None:  # noqa: ANN401
         """Terminate the PSRV process.
 
         Terminates the PSRV process that corresponds to the specified instance, or terminates

@@ -1,4 +1,5 @@
 """Initialize the command.tools submodule."""
+# ruff: noqa: RUF067
 import click
 
 from .start import start
@@ -7,7 +8,7 @@ from .update import update
 
 
 @click.group(name="tools")
-def tools_group():
+def tools_group() -> None:
     """Tools management commands."""
 
 

@@ -65,11 +65,8 @@ ignore = [
     "PLR0914",
     "RUF100",
     "PLC0415",
-    "D104",
-    "D103",
-    "D100",
-    "D102",
-    "D101",
+    "DTZ005",
+    "DTZ007",
 ]
 
 [tool.ruff.lint.pydocstyle]

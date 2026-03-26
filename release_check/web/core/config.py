@@ -1,3 +1,4 @@
+"""Module processing."""
 import json
 from pathlib import Path
 from typing import Any
@@ -7,6 +8,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Application settings."""
+
     # Database configuration
     DATABASE_URL: str = "sqlite.db"
     DATABASE_CONNECT_ARGS: str = json.dumps({"check_same_thread": False})
@@ -22,12 +25,22 @@ class Settings(BaseSettings):
     )
 
     def get_database_connect_args(self) -> dict[str, Any]:
+        """Get database connect args.
+
+        Returns:
+            dict: The connect arguments.
+        """
         try:
             return json.loads(self.DATABASE_CONNECT_ARGS)
         except json.JSONDecodeError:
             return {"check_same_thread": False}
 
     def get_database_url(self) -> str:
+        """Get database url.
+
+        Returns:
+            str: The database URL.
+        """
         db_path = Path(self.DATABASE_URL).resolve()
         db_path.parent.mkdir(parents=True, exist_ok=True)
 

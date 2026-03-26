@@ -1,3 +1,4 @@
+"""Module processing."""
 import importlib.metadata
 from importlib.metadata import PackageNotFoundError
 
@@ -22,7 +23,12 @@ home_router = APIRouter(
 
 
 @home_router.get("/", response_class=HTMLResponse)
-async def home(request: Request, templates: deps.Jinja2TemplatesDep, session: SessionDep):
+async def home(request: Request, templates: deps.Jinja2TemplatesDep, session: SessionDep) -> HTMLResponse:
+    """Home page.
+
+    Returns:
+        HTMLResponse: The HTML response.
+    """
     # First, we check if we already have a running task
     statement = select(Task).where(Task.status != "completed")
     is_task_running = check_if_exists(session, statement)

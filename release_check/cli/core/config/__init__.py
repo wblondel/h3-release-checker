@@ -13,6 +13,7 @@ Example:
         value = config.file_name.setting  # dot notation
         value = config['file_name']['setting']  # dictionary notation
 """
+# ruff: noqa: RUF067
 
 from dotenv import load_dotenv
 
