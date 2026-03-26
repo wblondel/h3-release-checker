@@ -1,3 +1,5 @@
+"""Package initialization."""
+# ruff: noqa: RUF067
 from fastapi import APIRouter
 
 from .server import server_router

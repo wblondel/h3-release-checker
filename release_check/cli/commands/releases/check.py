@@ -1,8 +1,9 @@
 """File for the `releases check` command."""
 import base64
 import datetime
+import sys
 from time import sleep
-from typing import Optional
+from typing import Any
 from urllib.parse import urljoin
 
 import click
@@ -14,22 +15,22 @@ from lucca import LuccaCalendar
 from prettytable import PrettyTable
 from requests.adapters import HTTPAdapter, Retry
 
-from ...core.config import config
-from ...core.enums.jira_custom_field import JiraCustomField
-from ...core.services.jira_service import get_jira_service
-from ...core.services.ldap_service import LdapService
-from ...core.services.psrv_service import PsrvService
-from ...core.services.tools_service import ToolsService
-from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
+from release_check.cli.core.config import config
+from release_check.cli.core.enums.jira_custom_field import JiraCustomField
+from release_check.cli.core.services.jira_service import get_jira_service
+from release_check.cli.core.services.ldap_service import LdapService
+from release_check.cli.core.services.psrv_service import PsrvService
+from release_check.cli.core.services.tools_service import ToolsService
+from release_check.cli.core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
 @click.command()
-@click.option('--project-key', '-p', show_default=True, default='ET', help="Project key")
-@click.option('--release-prefix', '-r', show_default=True, default='H3', help="Release prefix")
-@click.option('--release', help="Release to check. If none is provided, the latest will be determined automatically.")
-@click.option('--stop-psrv/--no-stop-psrv', show_default=True, default=True,
+@click.option("--project-key", "-p", show_default=True, default="ET", help="Project key")
+@click.option("--release-prefix", "-r", show_default=True, default="H3", help="Release prefix")
+@click.option("--release", help="Release to check. If none is provided, the latest will be determined automatically.")
+@click.option("--stop-psrv/--no-stop-psrv", show_default=True, default=True,
               help="Stop the PSRV after checks are done.")
-@click.option('--start-psrv/--no-start-psrv', show_default=True, default=True,
+@click.option("--start-psrv/--no-start-psrv", show_default=True, default=True,
               help="Start the PSRV before doing the checks.")
 @click.option("--hard-reset-repo/--no-hard-reset-repo", show_default=True, default=True,
               help="Hard reset the repo before doing the checks.")
@@ -39,23 +40,27 @@ from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
               help="Resync all tickets before doing the checks.")
 @click.option("--push-commit/--no-push-commit", show_default=True, default=False,
               help="Push the 'Refresh tickets' commit after synchronization.")
-@click.option('--reply-to-message-id', help="ID of the Teams Channel Message ID to reply to.", default="")
+@click.option("--reply-to-message-id", help="ID of the Teams Channel Message ID to reply to.", default="")
 @click.option("--show-done-each-step/--no-show-done-each-step", show_default=True, default=False,
               help="On each step, write 'Done!' at the end of line when done.")
-def check(
+def check(  # noqa: PLR0917
         project_key: str,
         release_prefix: str,
         release: str,
-        stop_psrv: bool,
-        start_psrv: bool,
-        hard_reset_repo: bool,
-        update_tools: bool,
-        resync_tickets: bool,
-        push_commit: bool,
+        stop_psrv: bool,  # noqa: FBT001
+        start_psrv: bool,  # noqa: FBT001
+        hard_reset_repo: bool,  # noqa: FBT001
+        update_tools: bool,  # noqa: FBT001
+        resync_tickets: bool,  # noqa: FBT001
+        push_commit: bool,  # noqa: FBT001
         reply_to_message_id: str,
-        show_done_each_step: bool,
-):
-    """Check release."""
+        show_done_each_step: bool,  # noqa: FBT001
+) -> None:
+    """Check release.
+
+    Raises:
+        ClickException: If an error is encountered while communicating with JIRA.
+    """
     nl = not show_done_each_step
 
     # <editor-fold desc="Update the tools">
@@ -94,17 +99,18 @@ def check(
     else:
         next_release = jira.client.get_project_version_by_name(
             project=project_key,
-            version_name=f"{release_prefix}-{release}"
+            version_name=f"{release_prefix}-{release}",
         )
 
         if next_release is None:
-            raise ClickException(f"Release {release} not found.")
+            msg = f"Release {release} not found."
+            raise ClickException(msg)
 
     t_red = "\033[0;31;40m"  # RED
     t_green = "\033[0;32;40m"  # GREEN
     t_reset = "\033[0m"  # Reset
 
-    next_release_date = getattr(next_release, 'releaseDate', 'No release date')
+    next_release_date = getattr(next_release, "releaseDate", "No release date")
     next_release_status = t_green + "Released" + t_reset if next_release.released else t_red + "Unreleased" + t_reset
     next_release_name_no_prefix = next_release.name[len(release_prefix) + 1:]
 
@@ -124,7 +130,6 @@ def check(
     click.echo("Done!") if show_done_each_step else None
     click.echo(f"Found {len(jira_release_tickets)} tickets on Jira.")
     jira_release_tickets_ids = [issue.key for issue in jira_release_tickets]
-    # click.echo(f"Jira tickets: " + ', '.join(jira_release_tickets_ids))
     # </editor-fold>
 
     # <editor-fold desc="Start PSRV">
@@ -136,7 +141,7 @@ def check(
         psrv = PsrvService(
             java_path=get_java_exec_path(),
             psrv_path=get_psrv_jar_path(),
-            horizon_home_path=config.filesystem.path / 'data' / 'psrv',
+            horizon_home_path=config.filesystem.path / "data" / "psrv",
             server_url=psrv_config.server_url,
             http_port=psrv_config.http_port,
             agent_port=psrv_config.agent_port,
@@ -163,12 +168,12 @@ def check(
                     click.echo("U", nl=False)
                 sleep(5)
                 break
+
+            if not show_done_each_step:
+                click.echo("PSRV is down. Waiting for 5 seconds...")
             else:
-                if not show_done_each_step:
-                    click.echo("PSRV is down. Waiting for 5 seconds...")
-                else:
-                    click.echo("D", nl=False)
-                sleep(5)
+                click.echo("D", nl=False)
+            sleep(5)
         click.echo(" Done!") if show_done_each_step else None
     # </editor-fold>
 
@@ -182,7 +187,7 @@ def check(
             data={
                 "login": psrv_config.user,
                 "password": psrv_config.password,
-            }
+            },
         )
         r_login_psrv.raise_for_status()
 
@@ -214,8 +219,8 @@ def check(
             case "H3":
                 distribution = "HMM"
             case _:
-                print("Distribution not found.")
-                exit(1)
+                click.echo("Distribution not found.")
+                sys.exit(1)
         # </editor-fold>
 
         # <editor-fold desc="Sync all tickets">
@@ -225,7 +230,7 @@ def check(
             r_resync_tickets_psrv = psrv_session.post(
                 url=f"{psrv_config.server_url}/api/distribution/release/{distribution}/"
                     f"{next_release_name_no_prefix}/tickets",
-                json=[]
+                json=[],
             )
             r_resync_tickets_psrv.raise_for_status()
 
@@ -238,11 +243,11 @@ def check(
 
             r_push_commit_psrv = psrv_session.post(
                 url=f"{psrv_config.server_url}/"
-                    f"api/repo/push/repo"
+                    f"api/repo/push/repo",
             )
             r_push_commit_psrv.raise_for_status()
 
-            # psrv_push_info = r_push_commit_psrv.json()
+            # Use r_push_commit_psrv.json() to get the push info
 
             click.echo("Done!") if show_done_each_step else None
         # </editor-fold>
@@ -253,7 +258,7 @@ def check(
         r_get_release_psrv = psrv_session.get(
             url=f"{psrv_config.server_url}/"
                 f"api/distribution/release/"
-                f"{distribution}/{next_release_name_no_prefix}"
+                f"{distribution}/{next_release_name_no_prefix}",
         )
         r_get_release_psrv.raise_for_status()
         psrv_release_info = r_get_release_psrv.json()
@@ -270,8 +275,8 @@ def check(
                 f"{distribution}/{next_release_name_no_prefix}",
             json={
                 "ticketIds": [],
-                "note": "dummy-cr"
-            }
+                "note": "dummy-cr",
+            },
         )
         r_create_dummy_cr_psrv.raise_for_status()
         dummy_cr = r_create_dummy_cr_psrv.json()
@@ -297,23 +302,23 @@ def check(
         outdated_packages = []
 
         repo_lookup = {
-            pkg['id']: {
-                'latestVersion': pkg['latestVersion'],
-                'versions': pkg['versions']
+            pkg["id"]: {
+                "latestVersion": pkg["latestVersion"],
+                "versions": pkg["versions"],
             } for pkg in psrv_repo_packages
         }
 
         for rule in dummy_cr_package_rules:
-            package_id = rule['packageId']
+            package_id = rule["packageId"]
 
-            if package_id in repo_lookup and rule['version'] != repo_lookup[package_id]['latestVersion']:
-                versions = repo_lookup[package_id]['versions']
+            if package_id in repo_lookup and rule["version"] != repo_lookup[package_id]["latestVersion"]:
+                versions = repo_lookup[package_id]["versions"]
                 penultimate = versions[1] if len(versions) > 1 else None
 
                 outdated_packages.append({
                     "packageId": package_id,
-                    "version": rule['version'],
-                    "latestVersion": repo_lookup[package_id]['latestVersion'],
+                    "version": rule["version"],
+                    "latestVersion": repo_lookup[package_id]["latestVersion"],
                     "penultimateVersion": penultimate,
                 })
 
@@ -341,7 +346,7 @@ def check(
     # <editor-fold desc="Extract the list of known packages from PSRV release">
     click.echo("Extracting the list of known packages from PSRV release... ", nl=nl)
 
-    known_packages = [package['packageId'] for package in psrv_release_info["packageRules"]]
+    known_packages = [package["packageId"] for package in psrv_release_info["packageRules"]]
     known_packages.extend(["ALL"])
 
     click.echo("Done!") if show_done_each_step else None
@@ -350,8 +355,8 @@ def check(
     # <editor-fold desc="Extract the list of ticket IDs from PSRV release">
     click.echo("Extracting the list of ticket IDs from PSRV release... ", nl=nl)
     tickets_from_psrv_release = psrv_release_info["ticketIds"]
-    # if you need to exclude tickets that have the INTERNAL release notes tag:
-    # tickets_from_psrv_release = [t["id"] for t in psrv_release_info["tickets"] if "INTERNAL" not in t["tags"]]
+    # if you need to exclude tickets that have the INTERNAL release notes tag,
+    # get all tickets in psrv_release_info["tickets"] that DO NOT have "INTERNAL" in their tags
     click.echo("Done!") if show_done_each_step else None
 
     click.echo(f"Found {len(tickets_from_psrv_release)} tickets in PSRV release.")
@@ -361,14 +366,14 @@ def check(
     click.echo("Extracting the change requests from PSRV release... ", nl=nl)
 
     psrv_crs = psrv_release_info["changeRequests"]
-    psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr['disabled'] is True]
+    psrv_disabled_crs = [psrv_cr for psrv_cr in psrv_crs if psrv_cr["disabled"] is True]
     psrv_disabled_crs_list = [
         {
-            "ID": psrv_disabled_cr['id'],
-            "Author": psrv_disabled_cr['author'],
-            "Disabled": psrv_disabled_cr['disabled'],
-            "Disabled reason": psrv_disabled_cr['disableReason'],
-            "Ticket IDs": psrv_disabled_cr['ticketIds']
+            "ID": psrv_disabled_cr["id"],
+            "Author": psrv_disabled_cr["author"],
+            "Disabled": psrv_disabled_cr["disabled"],
+            "Disabled reason": psrv_disabled_cr["disableReason"],
+            "Ticket IDs": psrv_disabled_cr["ticketIds"],
         }
         for psrv_disabled_cr in psrv_disabled_crs
     ]
@@ -396,22 +401,7 @@ def check(
     click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
-    # <editor-fold desc="Show the change requests as a table">
-    # click.echo()
-    # tbl1_headers = ["ID", "Author", "Disabled", "Disabled reason", "Ticket IDs"]
-    # tbl1 = _create_table_from_list_of_dicts(psrv_disabled_crs_list, tbl1_headers)
-    # click.echo(tbl1)
-    # </editor-fold>
-
-    # <editor-fold desc="Show the outdated packages as a table">
-    # click.echo()
-    # tbl2_headers = ["Package ID", "Version", "Latest Version", "Penultimate Version"]
-    # tbl2 = _create_table_from_list_of_dicts(outdated_packages, tbl2_headers)
-    # click.echo(tbl2)
-    # </editor-fold>
-
-    # <editor-fold desc="Show the tickets information as a table">
-    # click.echo()
+    # <editor-fold desc="Prepare the tickets information table">
     click.echo("Preparing the tickets information table... ", nl=nl)
 
     table = PrettyTable()
@@ -425,19 +415,19 @@ def check(
         "Code Reviewer",
         "Fix versions (Jira)",
         "Fix versions (PSRV)",
-        'FV status (Jira)',
-        'FV status (PSRV)',
+        "FV status (Jira)",
+        "FV status (PSRV)",
         "H3 Build",
-        'H3 Pkgs (Jira)',
-        'H3 Pkgs (PSRV)',
-        'H3 Invalid Pkgs (PSRV)',
-        'H3 Pkgs status (Jira)',
-        'H3 Pkgs status (PSRV)',
-        'Is on PSRV?',
-        'Is on Jira?',
-        'Is in both?',
-        'Has disabled CR?',
-        'Is OK?',
+        "H3 Pkgs (Jira)",
+        "H3 Pkgs (PSRV)",
+        "H3 Invalid Pkgs (PSRV)",
+        "H3 Pkgs status (Jira)",
+        "H3 Pkgs status (PSRV)",
+        "Is on PSRV?",
+        "Is on Jira?",
+        "Is in both?",
+        "Has disabled CR?",
+        "Is OK?",
     ]
 
     tickets_summary = []
@@ -447,7 +437,7 @@ def check(
         is_in_jira = (issue.key in jira_release_tickets_ids)
         is_in_both = (is_in_psrv and is_in_jira)
 
-        has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr['ticketIds'])
+        has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr["ticketIds"])
 
         fix_version_psrv = next(
             (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
@@ -494,16 +484,16 @@ def check(
             issue.fields.assignee,
             issue.fields.reporter.displayName,
             issue.fields.status,
-            getattr(getattr(issue.fields, JiraCustomField.PRODUCT_OWNER, None), 'displayName', None),
-            getattr(getattr(issue.fields, JiraCustomField.QC_ASSIGNEE, None), 'displayName', None),
-            getattr(getattr(issue.fields, JiraCustomField.CODE_REVIEWER, None), 'displayName', None),
+            getattr(getattr(issue.fields, JiraCustomField.PRODUCT_OWNER, None), "displayName", None),
+            getattr(getattr(issue.fields, JiraCustomField.QC_ASSIGNEE, None), "displayName", None),
+            getattr(getattr(issue.fields, JiraCustomField.CODE_REVIEWER, None), "displayName", None),
             [v.name for v in issue.fields.fixVersions] if issue.fields.fixVersions else None,
-            fix_version_psrv if fix_version_psrv else None,
+            fix_version_psrv or None,
             fix_version_status_jira,
             fix_version_status_psrv,
             getattr(issue.fields, JiraCustomField.H3_BUILD, None),
             getattr(issue.fields, JiraCustomField.H3_PACKAGES, None),
-            h3_packages_psrv if h3_packages_psrv else None,
+            h3_packages_psrv or None,
             h3_invalid_packages_psrv,
             h3_packages_status_jira,
             h3_packages_status_psrv,
@@ -517,18 +507,18 @@ def check(
     table.add_rows(tickets_summary)
     table.none_format = ""
 
-    def format_optional_boolean(f, v):
-        return 'Y' if v is True else 'N' if v is False else 'N/A'
+    def format_optional_boolean(_f: str, v: bool | None) -> str:  # noqa: FBT001
+        return "Y" if v is True else "N" if v is False else "N/A"
 
-    def format_boolean(f, v):
-        return 'Y' if v else 'N'
+    def format_boolean(_f: str, v: bool) -> str:  # noqa: FBT001
+        return "Y" if v else "N"
 
-    def format_list(f, v):
-        return ', '.join(v) if v else ''
+    def format_list(_f: str, v: list[str] | None) -> str:
+        return ", ".join(v) if v else ""
 
     table.custom_format = {
-        "Assignee": lambda f, v: f"{v.displayName}" if v else "Unassigned",
-        "Status": lambda f, v: f"{v.name} (OK)" if v.statusCategory.key == 'done' else f"{v.name} (KO)",
+        "Assignee": lambda _f, v: f"{v.displayName}" if v else "Unassigned",
+        "Status": lambda _f, v: f"{v.name} (OK)" if v.statusCategory.key == "done" else f"{v.name} (KO)",
         "Fix versions (Jira)": format_list,
         "Fix versions (PSRV)": format_list,
         "FV status (Jira)": format_optional_boolean,
@@ -546,7 +536,6 @@ def check(
     }
 
     click.echo("Done!") if show_done_each_step else None
-    # click.echo(table.get_string(sortby="ID"))
     # </editor-fold>
 
     # <editor-fold desc="Extracting unready tickets and tickets with invalid packages">
@@ -555,7 +544,7 @@ def check(
     unready_tickets = [
         t.key
         for t in jira_release_tickets
-        if t.fields.status.statusCategory.key != 'done'  # can be 'done', 'indeterminate', 'new'
+        if t.fields.status.statusCategory.key != "done"  # can be 'done', 'indeterminate', 'new'
     ]
 
     tickets_with_invalid_pkgs = [
@@ -567,30 +556,12 @@ def check(
     click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
 
-    # <editor-fold desc="Print status checks summary">
-    # click.echo()
-    # if tickets_only_in_jira_rel:
-    #     click.echo(
-    #         f"/!\\ Some tickets are in the Jira rel but not in the PSRV rel: {', '.join(tickets_only_in_jira_rel)}")
-    # if tickets_only_in_psrv_rel:
-    #     click.echo(
-    #         f"/!\\ Some tickets are in the PSRV rel but not in the Jira rel: {', '.join(tickets_only_in_psrv_rel)}")
-    # if psrv_disabled_crs_list:
-    #     click.echo("/!\\ There are disabled change requests.")
-    # if outdated_packages:
-    #     click.echo("/!\\ There are outdated packages in the dummy CR.")
-    # if tickets_with_invalid_pkgs:
-    #     click.echo(f"/!\\ Some tickets have invalid H3 packages: {', '.join(tickets_with_invalid_pkgs)}")
-    # if unready_tickets:
-    #     click.echo(f"/!\\ Some tickets aren't finished: {', '.join(unready_tickets)}")
-    # </editor-fold>
-
     # <editor-fold desc="Prepare message to send on the Microsoft Teams channel">
     click.echo("Preparing the message to send on the Teams channel... ", nl=nl)
 
     project_image = jira.get_image_data_for_project(project_key)
-    base64_data = base64.b64encode(project_image).decode('utf-8')
-    data_uri = f'data:image/png;base64,{base64_data}'
+    base64_data = base64.b64encode(project_image).decode("utf-8")
+    data_uri = f"data:image/png;base64,{base64_data}"
 
     outdated_packages_f = [
         f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})"
@@ -618,7 +589,7 @@ def check(
             if hasattr(next_release, "startDate") else None,
             "url": urljoin(
                 config.services.jira.base_url,
-                f"/projects/{project_key}/versions/{next_release.id}/tab/release-report-all-issues"
+                f"/projects/{project_key}/versions/{next_release.id}/tab/release-report-all-issues",
             ),
         },
         "viewUrl": "https://adaptivecards.io",
@@ -628,10 +599,6 @@ def check(
                 "value": f"{len(tickets_only_in_jira_rel)}",
             },
             # @see https://hsoftware.atlassian.net/browse/ET-39439
-            # {
-            #     "title": "Tickets missing in Jira",
-            #     "value": f"{len(tickets_only_in_psrv_rel)}",
-            # },
             {
                 "title": "Invalid FV",
                 "value": f"{len(list(set(invalid_fix_versions_psrv + invalid_fix_versions_jira)))}",
@@ -642,7 +609,7 @@ def check(
             },
             {
                 "title": "Outdated pkgs",
-                "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else 'None'}"
+                "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else 'None'}",
             },
             {
                 "title": "Invalid H3 pkgs",
@@ -651,7 +618,7 @@ def check(
             {
                 "title": "Unready tickets",
                 "value": f"{len(unready_tickets)}",
-            }
+            },
         ],
     }
 
@@ -701,12 +668,12 @@ def check(
                     {
                         "type": "TextBlock",
                         "text": t,
-                        "wrap": 1
-                    }
+                        "wrap": 1,
+                    },
                 ],
-                "style": "accent"
+                "style": "accent",
             } for t in tickets_by_assignee_headers
-        ]
+        ],
     }]
 
     entities = []
@@ -714,7 +681,7 @@ def check(
 
     # Get Lucca users. This will be useful when checking whether employees are on leave.
     with LuccaCalendar(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
-        today_date = datetime.date.today()
+        today_date = datetime.datetime.now(tz=datetime.UTC).date()
         absences = calendar.retrieve_between(today_date, today_date)
 
     # For each assignee: get its UPN from Active Directory, add a row to the "tickets by assignee" table,
@@ -763,18 +730,18 @@ def check(
                             code_reviewer = getattr(t.fields, JiraCustomField.CODE_REVIEWER, None)
 
                             tagged_people_text_block = _process_ticket_reviewer(
-                                qc_assignee, entities, tagged_people_text_block, ldap
+                                qc_assignee, entities, tagged_people_text_block, ldap,
                             )
 
                             tagged_people_text_block = _process_ticket_reviewer(
-                                code_reviewer, entities, tagged_people_text_block, ldap
+                                code_reviewer, entities, tagged_people_text_block, ldap,
                             )
             else:
                 entity = _create_mention_entity(assignee.displayName, assignee_upn)
                 tagged_people_text_block = _add_entity_to_tagged_people(entity, entities, tagged_people_text_block)
         else:
             tagged_people_text_block = _add_display_name_to_tagged_people(
-                assignee.displayName, tagged_people_text_block
+                assignee.displayName, tagged_people_text_block,
             )
 
         # Row to be added to the table
@@ -783,8 +750,6 @@ def check(
 
     teams_message = {
         "type": "message",
-        # "summary": card_data["title"],
-        # "subject": card_data["title"],
         "attachments": [
             {
                 "contentType": "application/vnd.microsoft.card.adaptive",
@@ -804,10 +769,10 @@ def check(
                                             "url": f"{card_data['project']['avatar']}",
                                             "altText": f"{card_data['project']['name']} - "
                                                        f"{card_data['release']['name']}",
-                                            "size": "Small"
-                                        }
+                                            "size": "Small",
+                                        },
                                     ],
-                                    "width": "auto"
+                                    "width": "auto",
                                 },
                                 {
                                     "type": "Column",
@@ -816,7 +781,7 @@ def check(
                                             "type": "TextBlock",
                                             "weight": "Bolder",
                                             "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
-                                            "wrap": "true"
+                                            "wrap": "true",
                                         },
                                         {
                                             "type": "TextBlock",
@@ -824,26 +789,26 @@ def check(
                                             "text": f"Created {card_data['release']['startDateUtc']:%Y/%m/%d}"
                                             if card_data["release"]["startDateUtc"] else "No start date",
                                             "isSubtle": "true",
-                                            "wrap": "true"
-                                        }
+                                            "wrap": "true",
+                                        },
                                     ],
-                                    "width": "stretch"
-                                }
-                            ]
+                                    "width": "stretch",
+                                },
+                            ],
                         },
                         {
                             "type": "TextBlock",
                             "text": f"{card_data['description']}",
-                            "wrap": "true"
+                            "wrap": "true",
                         },
                         {
                             "type": "FactSet",
-                            "facts": card_data["properties"]
+                            "facts": card_data["properties"],
                         },
                         {
                             "type": "TextBlock",
                             "text": tagged_people_text_block,
-                            "wrap": "true"
+                            "wrap": "true",
                         },
                     ],
                     "actions": [
@@ -861,15 +826,15 @@ def check(
                             "type": "Action.OpenUrl",
                             "title": "Help",
                             "url": config.services.dashboard.help_url,
-                        }
+                        },
                     ],
                     "msteams": {
                         "width": "Full",
-                        "entities": entities
+                        "entities": entities,
                     },
                     "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                     "version": "1.5",
-                }
+                },
             },
             {
                 "contentType": "application/vnd.microsoft.card.adaptive",
@@ -880,24 +845,24 @@ def check(
                         {
                             "type": "TextBlock",
                             "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
-                            "wrap": "true"
+                            "wrap": "true",
                         },
                         {
                             "type": "Table",
                             "columns": [
                                 {
-                                    "width": 1
+                                    "width": 1,
                                 } for _ in tickets_by_assignee_headers
                             ],
-                            "rows": tickets_by_assignee_rows
-                        }
+                            "rows": tickets_by_assignee_rows,
+                        },
                     ],
                     "msteams": {
                         "width": "Full",
                     },
                     "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                     "version": "1.5",
-                }
+                },
             },
             {
                 "contentType": "application/vnd.microsoft.card.adaptive",
@@ -908,14 +873,14 @@ def check(
                         {
                             "type": "TextBlock",
                             "text": f"{ reply_to_message_id }",
-                            "wrap": "true"
+                            "wrap": "true",
                         },
                     ],
                     "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                     "version": "1.5",
-                }
+                },
             },
-        ]
+        ],
     }
     click.echo("Done!") if show_done_each_step else None
     # </editor-fold>
@@ -927,11 +892,11 @@ def check(
         retries = Retry(
             total=5,
             backoff_factor=0.1,
-            allowed_methods={'GET', 'POST'},
-            status_forcelist=[408, 429, 500, 502, 503, 504]
+            allowed_methods={"GET", "POST"},
+            status_forcelist=[408, 429, 500, 502, 503, 504],
         )
 
-        s.mount('https://', HTTPAdapter(max_retries=retries))
+        s.mount("https://", HTTPAdapter(max_retries=retries))
 
         r = s.post(
             url=f"{config.services.teams.workflow.host}/"
@@ -953,32 +918,36 @@ def check(
     # </editor-fold>
 
 
-def _get_invalid_packages(ticket_packages, release_package_rules):
+def _get_invalid_packages(ticket_packages: list[str] | None, release_package_rules: list[str]) -> list[str]:
     if not release_package_rules:
         return ticket_packages
 
-    invalid_packages = []
+    return [
+        ticket_package
+        for ticket_package in ticket_packages
+        if (
+            ticket_package not in release_package_rules
+            and ticket_package.replace("-", "_") not in release_package_rules
+        )
+    ]
 
-    for ticket_package in ticket_packages:
-        if ticket_package not in release_package_rules and ticket_package.replace('-',
-                                                                                  '_') not in release_package_rules:
-            invalid_packages.append(ticket_package)
 
-    return invalid_packages
-
-
-def _tickets_list_to_formatted_string(ticket_ids, with_link=False):
+def _tickets_list_to_formatted_string(ticket_ids: list[str], *, with_link: bool = False) -> str:
     return ", ".join(
         [
             f"[{ticket_id}]({urljoin(config.services.jira.base_url, f'browse/{ticket_id}')})" if with_link
             else f"{ticket_id}"
             for ticket_id in ticket_ids
-        ]
+        ],
     ) if ticket_ids else ""
 
 
-def _entity_already_exists(entities, new_entity):
-    """Check if an entity with the same mentioned ID already exists in the list."""
+def _entity_already_exists(entities: list[dict], new_entity: dict) -> bool:
+    """Check if an entity with the same mentioned ID already exists in the list.
+
+    Returns:
+        bool: True if it exists, False otherwise.
+    """
     return any(
         entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id")
         for entity in entities
@@ -986,19 +955,27 @@ def _entity_already_exists(entities, new_entity):
 
 
 def _create_mention_entity(display_name: str, upn: str) -> dict:
-    """Create a mention entity for Teams messaging."""
+    """Create a mention entity for Teams messaging.
+
+    Returns:
+        dict: The created entity.
+    """
     return {
         "type": "mention",
         "text": f"<at>{display_name}</at>",
         "mentioned": {
             "id": upn,
             "name": display_name,
-        }
+        },
     }
 
 
 def _add_entity_to_tagged_people(entity: dict, entities: list, tagged_people_text_block: str) -> str:
-    """Add entity to the tagged people list if it doesn't already exist."""
+    """Add entity to the tagged people list if it doesn't already exist.
+
+    Returns:
+        str: The updated text block.
+    """
     if not _entity_already_exists(entities, entity):
         if tagged_people_text_block:
             tagged_people_text_block += ", "
@@ -1010,7 +987,11 @@ def _add_entity_to_tagged_people(entity: dict, entities: list, tagged_people_tex
 
 
 def _add_display_name_to_tagged_people(display_name: str, tagged_people_text_block: str) -> str:
-    """Add display name to tagged people text block if not already present."""
+    """Add display name to tagged people text block if not already present.
+
+    Returns:
+        str: The updated text block.
+    """
     if display_name not in tagged_people_text_block:
         if tagged_people_text_block:
             tagged_people_text_block += ", "
@@ -1018,8 +999,12 @@ def _add_display_name_to_tagged_people(display_name: str, tagged_people_text_blo
     return tagged_people_text_block
 
 
-def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block: str, ldap) -> str:
-    """Process QC assignee or code reviewer for a ticket."""
+def _process_ticket_reviewer(reviewer: Any, entities: list, tagged_people_text_block: str, ldap: Any) -> str:  # noqa: ANN401
+    """Process QC assignee or code reviewer for a ticket.
+
+    Returns:
+        str: The updated text block.
+    """
     if not reviewer:
         return tagged_people_text_block
 
@@ -1031,7 +1016,7 @@ def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block:
         else:
             click.echo(f"No user was found on the AD for email {reviewer.emailAddress}.")
             tagged_people_text_block = _add_display_name_to_tagged_people(
-                reviewer.displayName, tagged_people_text_block
+                reviewer.displayName, tagged_people_text_block,
             )
     except LDAPException:
         click.echo("Unable to get UPN from AD.")
@@ -1039,8 +1024,12 @@ def _process_ticket_reviewer(reviewer, entities: list, tagged_people_text_block:
     return tagged_people_text_block
 
 
-def _create_table_row(assignee, assignee_data) -> dict:
-    """Create a table row for the assignee data."""
+def _create_table_row(assignee: Any, assignee_data: dict) -> dict:  # noqa: ANN401
+    """Create a table row for the assignee data.
+
+    Returns:
+        dict: A dictionary representing the row.
+    """
     return {
         "type": "TableRow",
         "cells": [
@@ -1048,71 +1037,71 @@ def _create_table_row(assignee, assignee_data) -> dict:
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
-                    "text": assignee.displayName, "wrap": "true"
+                    "text": assignee.displayName, "wrap": "true",
                 }],
-                "style": "accent"
+                "style": "accent",
             },
             {
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
                     "text": _tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
-                    "wrap": "true"
+                    "wrap": "true",
                 }],
-                "style": "accent"
+                "style": "accent",
             },
             {
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
                     "text": _tickets_list_to_formatted_string(list(set(
-                        assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"]
+                        assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"],
                     ))),
-                    "wrap": "true"
+                    "wrap": "true",
                 }],
-                "style": "accent"
+                "style": "accent",
             },
             {
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
                     "text": _tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
-                    "wrap": "true"
+                    "wrap": "true",
                 }],
-                "style": "accent"
+                "style": "accent",
             },
             {
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
                     "text": _tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
-                    "wrap": "true"
+                    "wrap": "true",
                 }],
-                "style": "accent"
+                "style": "accent",
             },
             {
                 "type": "TableCell",
                 "items": [{
                     "type": "TextBlock",
                     "text": _tickets_list_to_formatted_string(assignee_data["unready"]),
-                    "wrap": "true"
+                    "wrap": "true",
                 }],
-                "style": "accent"
-            }
-        ]
+                "style": "accent",
+            },
+        ],
     }
 
 
 def _create_table_from_list_of_dicts(
         list_of_dicts: list[dict],
-        headers: Optional[list] = None
+        headers: list | None = None,
 ) -> PrettyTable:
     table = PrettyTable()
 
     if not headers and not list_of_dicts:
         return table
 
-    table.field_names = headers if headers else list_of_dicts[0].keys()
+    table.field_names = headers or list_of_dicts[0].keys()
 
     for item in list_of_dicts:
         table.add_row(list(item.values()))
@@ -1120,7 +1109,7 @@ def _create_table_from_list_of_dicts(
     return table
 
 
-def _get_upn_from_email(email_address, ldap_service):
+def _get_upn_from_email(email_address: str, ldap_service: Any) -> str | None:  # noqa: ANN401
     upn = None
 
     search_result = ldap_service.get_users_by_email(email_address)

@@ -16,5 +16,5 @@ from dotenv import load_dotenv
 load_dotenv()
 
 filesystem = {
-    'path': Path(getenv('FILESYSTEM_PATH', 'storage/app'))
+    "path": Path(getenv("FILESYSTEM_PATH", "storage/app")),
 }

@@ -1,20 +1,23 @@
+"""Module processing."""
 import sqlite3
+import typing
 
+from sqlalchemy import event
 from sqlalchemy.pool import StaticPool
 from sqlmodel import SQLModel, create_engine, select
 
-from ..api.v1.models import Task
-from ..core.config import settings
+from release_check.web.api.v1.models import Task
+from release_check.web.core.config import settings
 
 engine = create_engine(
     settings.get_database_url(),
     connect_args=settings.get_database_connect_args(),
-    poolclass=StaticPool
+    poolclass=StaticPool,
 )
 
 
-# Alternative approach using engine events
-def setup_sqlite_for_wal(dbapi_connection, connection_record):
+def setup_sqlite_for_wal(dbapi_connection: typing.Any, _connection_record: typing.Any) -> None:  # noqa: ANN401
+    """Set up SQLite for WAL mode."""
     if isinstance(dbapi_connection, sqlite3.Connection):
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL")
@@ -26,14 +29,15 @@ def setup_sqlite_for_wal(dbapi_connection, connection_record):
 
 
 # Shared database creation method
-def create_db_and_tables():
-    from sqlalchemy import event
+def create_db_and_tables() -> None:
+    """Create database and tables."""
     event.listen(engine, "connect", setup_sqlite_for_wal)
 
     SQLModel.metadata.create_all(engine)
 
 
-def set_running_tasks_as_cancelled(get_direct_session):
+def set_running_tasks_as_cancelled(get_direct_session: typing.Callable) -> None:
+    """Set running tasks as cancelled."""
     session = get_direct_session()
 
     stmt = select(Task).where(Task.status == "running")

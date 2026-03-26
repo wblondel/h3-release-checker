@@ -1,7 +1,7 @@
 [project]
 name = "release-check"
 description = "A CLI tool designed to automate the tasks done by the delivery manager, with a web frontend. It operates in an environment integrated with Jira and PSRV."
-version = "2.9.4"
+version = "2.10.0"
 readme = "README.md"
 authors = [
     {name = "William BLONDEL", email = "william.blondel@horizontrading.io"}
@@ -37,8 +37,8 @@ release-check = "release_check.cli.cli:main"
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.14.10"
-pyclean = "^3.4.0"
+ruff = "^0.15.7"
+pyclean = "^3.5.0"
 
 [build-system]
 requires = ['poetry-core (>=2.0.0,<3.0.0)']
@@ -56,15 +56,8 @@ select = [
 
 ignore = [
     "CPY001",
-    "PLR0913",
-    "PLR0917",
-    "PLR1702",
-    "PLR0915",
-    "PLR0912",
-    "C901",
-    "PLR0914",
-    "RUF100",
-    "PLC0415",
+    "DTZ005",
+    "DTZ007",
 ]
 
 [tool.ruff.lint.pydocstyle]
