@@ -315,7 +315,7 @@ The automated reporting is handled by a cron job executing as `jiratoolprd` and 
 
 **Week Parity Logic**: The `send_post.sh` script enforces specific execution rules based on week parity:
    - **Fridays**: The report is generated only on **EVEN weeks**.
-   - **Mon-Wed**: The report is generated only on **ODD weeks**.
+   - **Mon-Thu**: The report is generated only on **ODD weeks**.
 
 ### Docker Images
 
