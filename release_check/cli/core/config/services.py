@@ -34,47 +34,47 @@ Environment Variables:
 from os import getenv
 
 services = {
-    "jira": {
-        "base_url": getenv("JIRA_BASE_URL"),
-        "email": getenv("JIRA_EMAIL"),
-        "api_key": getenv("JIRA_API_KEY"),
+    'jira': {
+        'base_url': getenv('JIRA_BASE_URL'),
+        'email': getenv('JIRA_EMAIL'),
+        'api_key': getenv('JIRA_API_KEY'),
     },
-    "ldap": {
-        "host": getenv("LDAP_HOST"),
-        "username": getenv("LDAP_USERNAME"),
-        "password": getenv("LDAP_PASSWORD"),
-        "domain": getenv("LDAP_DOMAIN"),
-        "base_dn": getenv("LDAP_BASE_DN"),
-        "use_ssl": (getenv("LDAP_USE_SSL", "False").lower() == "true"),
+    'ldap': {
+        'host': getenv('LDAP_HOST'),
+        'username': getenv('LDAP_USERNAME'),
+        'password': getenv('LDAP_PASSWORD'),
+        'domain': getenv('LDAP_DOMAIN'),
+        'base_dn': getenv('LDAP_BASE_DN'),
+        'use_ssl': (getenv('LDAP_USE_SSL', 'False').lower() == 'true'),
     },
-    "teams": {
-        "workflow": {
-            "host": getenv("TEAMS_WORKFLOW_HOST"),
-            "api_version": getenv("TEAMS_WORKFLOW_API_VERSION"),
-            "id": getenv("TEAMS_WORKFLOW_ID"),
-            "signature": getenv("TEAMS_WORKFLOW_SIGNATURE"),
-        },
+    'teams': {
+        'workflow': {
+            'host': getenv('TEAMS_WORKFLOW_HOST'),
+            'api_version': getenv('TEAMS_WORKFLOW_API_VERSION'),
+            'id': getenv('TEAMS_WORKFLOW_ID'),
+            'signature': getenv('TEAMS_WORKFLOW_SIGNATURE'),
+        }
     },
-    "lucca": {
-        "host": getenv("LUCCA_HOST"),
-        "api_key": getenv("LUCCA_API_KEY"),
+    'lucca': {
+        'host': getenv('LUCCA_HOST'),
+        'api_key': getenv('LUCCA_API_KEY'),
     },
-    "psrv": {
-        "server_url": getenv("PSRV_SERVER_URL"),
-        "http_port": getenv("PSRV_HTTP_PORT"),
-        "agent_port": getenv("PSRV_AGENT_PORT"),
-        "websocket_port": getenv("PSRV_WEBSOCKET_PORT"),
-        "env": getenv("PSRV_ENV"),
-        "ssh_private_key": getenv("PSRV_SSH_PRIVATE_KEY"),
-        "setup": getenv("PSRV_SETUP"),
-        "artifactory_host": getenv("PSRV_ARTIFACTORY_HOST"),
-        "packaging_repository": getenv("PSRV_PACKAGING_REPOSITORY"),
-        "user": getenv("PSRV_USER"),
-        "password": getenv("PSRV_PASSWORD"),
-        "open_browser": (getenv("PSRV_OPEN_BROWSER", "False").lower() == "true"),
+    'psrv': {
+        'server_url': getenv('PSRV_SERVER_URL'),
+        'http_port': getenv('PSRV_HTTP_PORT'),
+        'agent_port': getenv('PSRV_AGENT_PORT'),
+        'websocket_port': getenv('PSRV_WEBSOCKET_PORT'),
+        'env': getenv('PSRV_ENV'),
+        'ssh_private_key': getenv('PSRV_SSH_PRIVATE_KEY'),
+        'setup': getenv('PSRV_SETUP'),
+        'artifactory_host': getenv('PSRV_ARTIFACTORY_HOST'),
+        'packaging_repository': getenv('PSRV_PACKAGING_REPOSITORY'),
+        'user': getenv('PSRV_USER'),
+        'password': getenv('PSRV_PASSWORD'),
+        'open_browser': (getenv('PSRV_OPEN_BROWSER', 'False').lower() == 'true'),
     },
-    "dashboard": {
-        "url": getenv("DASHBOARD_URL"),
-        "help_url": getenv("DASHBOARD_HELP_URL"),
-    },
+    'dashboard': {
+        'url': getenv('DASHBOARD_URL'),
+        'help_url': getenv('DASHBOARD_HELP_URL'),
+    }
 }

@@ -1,0 +1,11 @@
+services:
+  app:
+    image: docker-registry.hsoftware.com:5000/tools/h3-release-checker:latest
+    restart: always
+    environment:
+      - HOME=/home/appuser
+      - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
+    ports:
+      - "14080:8000"
+    volumes:
+      - ./.env.docker:/app/.env:ro

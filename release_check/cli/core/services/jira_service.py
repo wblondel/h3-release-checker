@@ -1,8 +1,7 @@
 """Jira Service Class."""
 import re
 from functools import lru_cache
-from http import HTTPStatus
-from typing import Any
+from typing import Any, Dict, Optional
 
 import click
 from click import ClickException
@@ -18,10 +17,10 @@ class JiraService:
     def __init__(
             self,
             server_url: str,
-            auth_token: str | None = None,
-            username: str | None = None,
-            password: str | None = None,
-            options: dict[str, Any] | None = None,
+            auth_token: str = None,
+            username: str = None,
+            password: str = None,
+            options: Dict[str, Any] = None
     ):
         """Initialize Jira service with either token or username/password authentication.
 
@@ -46,16 +45,13 @@ class JiraService:
                     options=options,
                 )
             else:
-                msg = "Either auth_token or username/password must be provided"
-                raise ValueError(msg)
+                raise ValueError("Either auth_token or username/password must be provided")
 
         except JIRAError as e:
-            if e.status_code == HTTPStatus.UNAUTHORIZED:
-                msg = "Authentication failed. Please check your credentials."
-                raise click.ClickException(msg) from e
-
-            msg = f"Failed to connect to Jira: {e!s}"
-            raise click.ClickException(msg) from e
+            if e.status_code == 401:
+                raise click.ClickException("Authentication failed. Please check your credentials.") from e
+            else:
+                raise click.ClickException(f"Failed to connect to Jira: {str(e)}") from e
 
     def get_issue(self, issue_key: str) -> Issue:
         """Get issue details by key.
@@ -69,23 +65,18 @@ class JiraService:
         try:
             return self.client.issue(issue_key)
         except JIRAError as e:
-            if e.status_code == HTTPStatus.NOT_FOUND:
-                msg = f"Issue {issue_key} not found"
-                raise click.ClickException(msg) from e
-
-            msg = f"Error fetching issue: {e!s}"
-            raise click.ClickException(msg) from e
+            if e.status_code == 404:
+                raise click.ClickException(f"Issue {issue_key} not found") from e
+            raise click.ClickException(f"Error fetching issue: {str(e)}") from e
 
     def get_releases(
             self,
             project_key: str,
-            starts_with: str | None = None,
-            *,
             include_archived: bool = True,
             include_released: bool = True,
             include_unreleased: bool = True,
             must_have_release_date: bool = True,
-
+            starts_with: Optional[str] = None,
     ) -> list[Version]:
         """Retrieve a list of filtered project release versions based on given criteria.
 
@@ -107,40 +98,43 @@ class JiraService:
         Returns:
             list[Version]: A list of project release versions matching the specified filtering criteria.
         """
-        all_releases = self.client.project_versions(project_key)
+        releases = self.client.project_versions(project_key)
 
-        filtered_results = []
+        def filter_release(v: Version):
+            """Determine whether the release should be included.
 
-        for v in all_releases:
-            # Archived release
+            Args:
+                v: A Jira version / release object.
+
+            Returns:
+                bool: Whether the release should be included.
+            """
             if v.archived and not include_archived:
-                continue
+                return False  # Archived release
 
-            # Released release
             if v.released and not include_released:
-                continue
+                return False  # Released release
 
-            # Unreleased release
             if not v.released and not include_unreleased:
-                continue
+                return False  # Unreleased release
 
-            # Missing release date
-            if must_have_release_date and not hasattr(v, "releaseDate"):
-                continue
+            if not hasattr(v, "releaseDate") and must_have_release_date:
+                return False  # Missing release date
 
-            # Name pattern mismatch
             if starts_with is not None and not _matches_format(v.name, starts_with):
-                continue
+                return False  # Name pattern mismatch
 
-            filtered_results.append(v)
+            return True
 
-        return filtered_results
+        filtered = filter(filter_release, releases)
+
+        return list(filtered)
 
     def get_next_release(
             self,
             project_key: str,
-            starts_with: str | None = None,
-    ) -> Version | None:
+            starts_with: Optional[str] = None,
+    ) -> Optional[Version]:
         """Retrieve the next release that matches the given criteria from a list of releases for a specific project.
 
         This function filters releases based on specified criteria and then selects
@@ -148,34 +142,35 @@ class JiraService:
 
         Args:
             project_key (str): The unique key of the project for which releases are being queried.
-            starts_with (str | None): An optional string prefix to filter releases
+            starts_with (Optional[str]): An optional string prefix to filter releases
                                          that start with the provided value.
 
         Returns:
-            Version | None: The next release matching the specified criteria,
+            Optional[Version]: The next release matching the specified criteria,
                                 or None if no suitable release is found.
         """
         releases = self.get_releases(
-            project_key=project_key,
-            starts_with=starts_with,
+            project_key,
             include_archived=False,
             include_released=False,
             include_unreleased=True,
             must_have_release_date=True,
+            starts_with=starts_with,
         )
 
         if len(releases) == 0:
             return None
 
-        sorted_releases = sorted(releases, key=lambda v: getattr(v, "releaseDate", ""))
+        sorted_releases = sorted(releases, key=lambda v: getattr(v, 'releaseDate', ''))
 
-        return sorted_releases[0]
+        next_release = sorted_releases[0]
+
+        return next_release
 
     def get_issues_in_release(
             self,
             project_key: str,
             release: str | Version,
-            *,
             exclude_internal: bool = False,
     ) -> ResultList[Issue]:
         """Fetch all issues in a given release for a specified project.
@@ -203,8 +198,7 @@ class JiraService:
         elif isinstance(release, Version):
             release_name = release.name
         else:
-            msg = f"Invalid release type: {type(release)}"
-            raise ClickException(msg)
+            raise ClickException(f"Invalid release type: {type(release)}")
 
         jql_query = f'project = {project_key} AND fixVersion = "{release_name}"'
 
@@ -217,7 +211,7 @@ class JiraService:
             # Public: 11 571
             # Action required: 11 707
 
-            jql_query += " AND cf[11425] not in (11528)"
+            jql_query += ' AND cf[11425] not in (11528)'
 
         issues: ResultList[Issue] = self.client.search_issues(jql_str=jql_query, maxResults=False)
 
@@ -226,7 +220,7 @@ class JiraService:
     def get_image_url_for_project(
             self,
             project_key: str,
-    ) -> str | None:
+    ) -> Optional[str]:
         """Retrieve the URL of a 48x48 pixel avatar image for a given project.
 
         This function queries the project based on the specified project key and
@@ -240,7 +234,7 @@ class JiraService:
                 avatar URL is to be retrieved.
 
         Returns:
-            str | None: The URL string of the 48x48 pixel avatar image if available,
+            Optional[str]: The URL string of the 48x48 pixel avatar image if available,
                 or None if no avatar URL exists for the specified project.
         """
         project = self.client.project(project_key)
@@ -254,7 +248,7 @@ class JiraService:
     def get_image_data_for_project(
             self,
             project_key: str,
-    ) -> bytes | None:
+    ) -> Optional[bytes]:
         """Retrieve the image data for a specific project based on the provided project key.
 
         This method fetches the URL associated with the project key using
@@ -281,22 +275,22 @@ class JiraService:
         return self.client._session.get(url).content
 
 
-@lru_cache
+@lru_cache()
 def get_jira_service(
         server_url: str,
-        auth_token: str | None = None,
-        username: str | None = None,
-        password: str | None = None,
-        options: dict[str, Any] | None = None,
+        auth_token: Optional[str] = None,
+        username: Optional[str] = None,
+        password: Optional[str] = None,
+        options: Optional[Dict[str, Any]] = None
 ) -> JiraService:
     """Get or create a cached Jira service instance.
 
     Args:
         server_url (str): Jira server URL
-        auth_token (str | None): Personal access token for authentication
-        username (str | None): Username for basic authentication
-        password (str | None): Password for basic authentication
-        options (dict[str, Any] | None): Specify the server and properties this Jira client will use
+        auth_token (Optional[str]): Personal access token for authentication
+        username (Optional[str]): Username for basic authentication
+        password (Optional[str]): Password for basic authentication
+        options (Optional[Dict[str, Any]]): Specify the server and properties this Jira client will use
 
     Returns:
         JiraService: Jira service instance
@@ -314,6 +308,6 @@ def _matches_format(s: str, prefix: str) -> bool:
     Returns:
         bool: Whether the string starts with the prefix and follows the specific pattern
     """
-    pattern = rf"^{prefix}-\d{{4}}\.(\d|[1-9]\d)$"
+    pattern = rf'^{prefix}-\d{{4}}\.(\d|[1-9]\d)$'
 
     return bool(re.match(pattern, s))

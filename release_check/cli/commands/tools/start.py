@@ -3,9 +3,9 @@ from time import sleep
 
 import click
 
-from release_check.cli.core.config import config
-from release_check.cli.core.services.psrv_service import PsrvService
-from release_check.cli.core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
+from ...core.config import config
+from ...core.services.psrv_service import PsrvService
+from ...core.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
 def _start_psrv() -> PsrvService:
@@ -16,7 +16,7 @@ def _start_psrv() -> PsrvService:
     psrv = PsrvService(
         java_path=get_java_exec_path(),
         psrv_path=get_psrv_jar_path(),
-        horizon_home_path=config.filesystem.path / "data" / "psrv",
+        horizon_home_path=config.filesystem.path / 'data' / 'psrv',
         server_url=psrv_config.server_url,
         http_port=psrv_config.http_port,
         agent_port=psrv_config.agent_port,
@@ -37,18 +37,18 @@ def _start_psrv() -> PsrvService:
     while True:
         if psrv.is_healthy():
             break
-
-        click.echo("PSRV is down. Waiting for 5 seconds...")
-        sleep(5)
+        else:
+            click.echo("PSRV is down. Waiting for 5 seconds...")
+            sleep(5)
     click.echo("PSRV health is good!")
 
     return psrv
 
 
-@click.command(name="start")
-@click.argument("name",
-                type=click.Choice(["psrv"]),
-                nargs=1,
+@click.command(name='start')
+@click.argument('name',
+                type=click.Choice(['psrv']),
+                nargs=1
                 )
 def start(name):
     """Start the given tool."""

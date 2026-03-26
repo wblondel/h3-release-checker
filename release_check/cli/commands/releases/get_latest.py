@@ -3,13 +3,13 @@ import click
 from click import ClickException
 from jira import JIRAError
 
-from release_check.cli.core.config import config
-from release_check.cli.core.services.jira_service import get_jira_service
+from ...core.config import config
+from ...core.services.jira_service import get_jira_service
 
 
-@click.command(name="get-latest")
-@click.option("--project-key", "-p", prompt=True, default="ET", help="JIRA Project key")
-@click.option("--release-prefix", "-r", prompt=True, default="H3", help="Release prefix")
+@click.command(name='get-latest')
+@click.option('--project-key', '-p', prompt=True, default="ET", help="JIRA Project key")
+@click.option('--release-prefix', '-r', prompt=True, default="H3", help="Release prefix")
 def get_latest(project_key, release_prefix):
     """Get the latest release."""
     jira = get_jira_service(

@@ -267,7 +267,4 @@ draft/
 release_check/cli/commands/debug
 notes.md
 compose.override.yaml
-storage
-.nicegui
-vendor/
-conf/
+compose.registry.override.yaml

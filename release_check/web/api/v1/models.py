@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Optional
 
 from pydantic import BaseModel
 from sqlalchemy import UnicodeText, text
@@ -17,7 +18,7 @@ class CreatedAtFieldsMixin(BaseModel):
     created_at: datetime = Field(
         sa_column_kwargs={
             "server_default": text("CURRENT_TIMESTAMP"),
-        },
+        }
     )
 
 
@@ -27,7 +28,7 @@ class UpdatedAtFieldsMixin(BaseModel):
         sa_column_kwargs={
             "server_default": text("CURRENT_TIMESTAMP"),
             "onupdate": text("CURRENT_TIMESTAMP"),
-        },
+        }
     )
 
 
@@ -43,4 +44,4 @@ class Task(SQLModel, UUIDFieldMixin, CreatedAtFieldsMixin, UpdatedAtFieldsMixin,
 class TaskCreate(SQLModel, table=False):
     group: str
     command: str
-    args: list[str] | None
+    args: Optional[list[str]]

@@ -4,7 +4,7 @@
 ###############
 # python-base #
 ###############
-FROM python:3.13.12-slim AS python-base
+FROM python:3.13.11-slim AS python-base
 
 # ensures that the Python output streams are sent straight to the terminal
 ENV PYTHONUNBUFFERED=1 \
@@ -17,7 +17,7 @@ ENV PYTHONUNBUFFERED=1 \
     \
     # poetry
     # https://python-poetry.org/docs/configuration/#using-environment-variables
-    POETRY_VERSION=2.3.2 \
+    POETRY_VERSION=2.2.1 \
     # make poetry install to this location
     POETRY_HOME="/opt/poetry" \
     # make poetry create the virtual environment in the project's root
@@ -37,8 +37,6 @@ ENV PATH="$POETRY_HOME/bin:$VENV_PATH/bin:$PATH"
 # builder-base #
 ################
 FROM python-base AS builder-base
-
-ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install --no-install-recommends -y \
         build-essential \
         curl \
