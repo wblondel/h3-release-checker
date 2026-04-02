@@ -3,11 +3,12 @@ from http import HTTPStatus
 from typing import Any
 
 import requests
-from app.logic.exceptions import JiraServiceError
 from jira import JIRA, Issue
 from jira.client import ResultList
 from jira.exceptions import JIRAError
 from jira.resources import Version
+
+from app.logic.exceptions import JiraServiceError
 
 
 class JiraClient:
@@ -99,5 +100,5 @@ class JiraClient:
         url = getattr(avatar_urls, "48x48")
         if not url:
             return None
-            
+
         return self.client._session.get(url).content

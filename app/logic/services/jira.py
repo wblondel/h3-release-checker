@@ -3,14 +3,14 @@ import re
 from functools import lru_cache
 from typing import Any
 
-from app.logic.exceptions import JiraServiceError
 from jira import Issue
 from jira.client import ResultList
 from jira.resources import Version
 
 from app.logic.clients.jira_client import JiraClient
-from app.logic.enums.jira_custom_field import JiraCustomField
 from app.logic.config import config
+from app.logic.enums.jira_custom_field import JiraCustomField
+from app.logic.exceptions import JiraServiceError
 
 
 class JiraService:

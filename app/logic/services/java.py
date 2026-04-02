@@ -2,9 +2,10 @@
 import contextlib
 import platform
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from time import sleep
-from typing import Any, Callable
+from typing import Any
 
 import requests
 from packaging.version import parse
@@ -81,7 +82,7 @@ class JavaService:
     def _install_java(cls, latest_package: dict[str, Any], temp_extract_path: Path, target_folder: Path, progress_callback: Callable[[float], None] | None = None) -> None:
         """Download and install the Java package."""
         # Split progress: 50% download, 50% extract
-        
+
         def download_progress(p: float):
             if progress_callback:
                 progress_callback(p * 0.5)
@@ -136,7 +137,7 @@ class JavaService:
             except OSError:
                 sleep(1)
             break
-            
+
         if progress_callback:
             progress_callback(1.0)
 

@@ -1,7 +1,10 @@
 from dataclasses import dataclass
-from typing import List, Dict, Any, Optional
+from typing import Any
+
 from prettytable import PrettyTable
+
 from app.logic.enums.jira_custom_field import JiraCustomField
+
 
 @dataclass
 class TicketSummary:
@@ -9,24 +12,25 @@ class TicketSummary:
     assignee: Any  # Jira User object or None
     reporter: str
     status: Any  # Jira Status object
-    product_owner: Optional[str]
-    qc_assignee: Optional[str]
-    code_reviewer: Optional[str]
-    fix_versions_jira: Optional[List[str]]
-    fix_versions_psrv: Optional[List[str]]
-    fix_version_status_jira: Optional[bool]
-    fix_version_status_psrv: Optional[bool]
-    h3_build: Optional[str]
-    h3_packages_jira: Optional[List[str]]
-    h3_packages_psrv: Optional[List[str]]
-    h3_invalid_packages_psrv: Optional[List[str]]
-    h3_packages_status_jira: Optional[bool]
-    h3_packages_status_psrv: Optional[bool]
+    product_owner: str | None
+    qc_assignee: str | None
+    code_reviewer: str | None
+    fix_versions_jira: list[str] | None
+    fix_versions_psrv: list[str] | None
+    fix_version_status_jira: bool | None
+    fix_version_status_psrv: bool | None
+    h3_build: str | None
+    h3_packages_jira: list[str] | None
+    h3_packages_psrv: list[str] | None
+    h3_invalid_packages_psrv: list[str] | None
+    h3_packages_status_jira: bool | None
+    h3_packages_status_psrv: bool | None
     is_on_psrv: bool
     is_on_jira: bool
     is_in_both: bool
     has_disabled_cr: bool
     is_ok: bool
+
 
 class ReleaseReportGenerator:
     def __init__(self, release_prefix: str):
@@ -47,13 +51,13 @@ class ReleaseReportGenerator:
 
     def generate_tickets_summary(
         self,
-        jira_release_tickets: List[Any],
-        tickets_from_psrv_release: List[str],
-        jira_release_tickets_ids: List[str],
-        psrv_release_info: Dict[str, Any],
-        psrv_disabled_crs: List[Dict[str, Any]],
-        known_packages: List[str],
-        next_release_name: str
+        jira_release_tickets: list[Any],
+        tickets_from_psrv_release: list[str],
+        jira_release_tickets_ids: list[str],
+        psrv_release_info: dict[str, Any],
+        psrv_disabled_crs: list[dict[str, Any]],
+        known_packages: list[str],
+        next_release_name: str,
     ):
         table = PrettyTable()
         table.field_names = [
@@ -81,7 +85,7 @@ class ReleaseReportGenerator:
             "Is OK?",
         ]
 
-        tickets_summary: List[TicketSummary] = []
+        tickets_summary: list[TicketSummary] = []
 
         for issue in jira_release_tickets:
             is_in_psrv = (issue.key in tickets_from_psrv_release)
@@ -129,7 +133,7 @@ class ReleaseReportGenerator:
                     fix_version_status_psrv and
                     fix_version_status_jira
             )
-            
+
             summary = TicketSummary(
                 ticket_id=issue.key,
                 assignee=issue.fields.assignee,
@@ -216,16 +220,16 @@ class ReleaseReportGenerator:
 
     def analyze_tickets_by_assignee(
         self,
-        tickets_summary: List[TicketSummary],
-        tickets_only_in_jira_rel: List[str],
-        tickets_only_in_psrv_rel: List[str],
-        unready_tickets: List[str]
-    ) -> Dict[Any, Dict[str, List[str]]]:
+        tickets_summary: list[TicketSummary],
+        tickets_only_in_jira_rel: list[str],
+        tickets_only_in_psrv_rel: list[str],
+        unready_tickets: list[str],
+    ) -> dict[Any, dict[str, list[str]]]:
         tickets_by_assignee = {}
-        
+
         invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
         invalid_fix_versions_psrv = [t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True]
-        
+
         tickets_with_invalid_pkgs = [t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv]
 
         for ticket in tickets_summary:

@@ -2,8 +2,8 @@
 import shutil
 import stat
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import requests
 from tqdm import tqdm
@@ -17,7 +17,7 @@ def download_file(
     chunk_size=1024,
     *,
     to_cache=False,
-    progress_callback: Callable[[float], None] | None = None
+    progress_callback: Callable[[float], None] | None = None,
 ) -> Path:
     """Download a file from a given URL and saves it to a specified location.
 
@@ -54,7 +54,7 @@ def download_file(
         response.raise_for_status()
 
         total = int(response.headers.get("content-length", 0))
-        
+
         if progress_callback:
             # Use callback for progress
             downloaded = 0
@@ -67,7 +67,7 @@ def download_file(
         else:
             # Use tqdm for progress
             with Path(filepath).open("wb") as file, tqdm(
-                desc=filename, total=total, unit="iB", unit_scale=True, unit_divisor=1024
+                desc=filename, total=total, unit="iB", unit_scale=True, unit_divisor=1024,
             ) as bar:
                 for chunk in response.iter_content(chunk_size=10 * chunk_size):
                     size = file.write(chunk)
@@ -79,7 +79,7 @@ def download_file(
 def extract_with_progress(
     zip_path: Path,
     extract_path: Path,
-    progress_callback: Callable[[float], None] | None = None
+    progress_callback: Callable[[float], None] | None = None,
 ) -> None:
     """Extract a ZIP file while showing a progress bar.
 

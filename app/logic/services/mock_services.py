@@ -15,9 +15,11 @@ class MockUser:
     def __init__(self, display_name: str, email_address: str):
         self.displayName = display_name
         self.emailAddress = email_address
-        self.key = email_address.split("@")[0] if email_address else None
+        self.key = email_address.split("@", maxsplit=1)[0] if email_address else None
+
     def __hash__(self):
         return hash(self.emailAddress)
+
     def __eq__(self, other):
         return getattr(other, "emailAddress", None) == self.emailAddress
 
@@ -27,33 +29,35 @@ class MockLdapService:
 
     def __init__(self, *args, **kwargs):
         pass
-        
+
     def get_users_by_email(self, email_to_search: str) -> list[dict[str, Any]]:
         if "@" in email_to_search:
-            username = email_to_search.split("@")[0]
+            username = email_to_search.split("@", maxsplit=1)[0]
             # Fake a successful LDAP response yielding a pseudo UPN
             return [{
                 "userPrincipalName": f"{username}@demo.local",
                 "mail": email_to_search,
-                "proxyAddresses": []
+                "proxyAddresses": [],
             }]
         return []
 
+
 class MockLuccaCalendar:
     """Mock Lucca Calendar to bypass API calls."""
-    
+
     def __init__(self, *args, **kwargs):
         pass
-        
+
     def __enter__(self):
         return self
-        
+
     def __exit__(self, exc_type, exc_val, exc_tb):
         pass
-        
+
     def retrieve_between(self, *args, **kwargs):
         # Simulate nobody being absent during the demo
         return []
+
 
 class MockJiraService:
     """Mock Jira Service providing dummy Version and Issues."""
@@ -64,7 +68,7 @@ class MockJiraService:
 
     def get_next_release(self, project_key: str, starts_with: str | None = None):
         from jira.resources import Version
-        
+
         # We pass dummy options/session for init
         v = Version(None, None)
         v.name = f"{starts_with}-2026.1"
@@ -73,40 +77,42 @@ class MockJiraService:
         v.id = "12345"
         v.startDate = "2026-03-20"
         return v
-        
+
     def get_issues_in_release(self, project_key: str, release, *, exclude_internal: bool = False):
         from jira import Issue
-        
+
         class MockUser:
             def __init__(self, display_name: str, email_address: str):
                 self.displayName = display_name
                 self.emailAddress = email_address
-                self.key = email_address.split("@")[0] if email_address else None
+                self.key = email_address.split("@", maxsplit=1)[0] if email_address else None
+
             def __hash__(self):
                 return hash(self.emailAddress)
+
             def __eq__(self, other):
                 return getattr(other, "emailAddress", None) == self.emailAddress
 
         def create_mock_issue(
-            key: str, 
-            summary: str, 
-            status_name: str, 
-            status_key: str, 
-            assignee_name: str, 
-            assignee_email: str
+            key: str,
+            summary: str,
+            status_name: str,
+            status_key: str,
+            assignee_name: str,
+            assignee_email: str,
         ):
             issue = Issue(None, None)
             issue.key = key
-            
+
             fields = MockObj(
                 summary=summary,
                 status=MockObj(
                     name=status_name,
-                    statusCategory=MockObj(key=status_key)
+                    statusCategory=MockObj(key=status_key),
                 ),
                 assignee=MockUser(assignee_name, assignee_email) if assignee_name else None,
                 reporter=MockUser("System", ""),
-                fixVersions=[MockObj(name=release.name)]
+                fixVersions=[MockObj(name=release.name)],
             )
             issue.fields = fields
             return issue
@@ -127,11 +133,11 @@ class MockJiraService:
             summary="Mock Issue added for Discrepancy",
             status=MockObj(
                 name="Done",
-                statusCategory=MockObj(key="done")
+                statusCategory=MockObj(key="done"),
             ),
             assignee=MockUser("Demo User", "demo@hsoftware.com"),
             reporter=MockUser("System", ""),
-            fixVersions=[]
+            fixVersions=[],
         )
         return issue
 
@@ -149,27 +155,27 @@ class MockPsrvService:
 
     def start(self):
         time.sleep(0.5)
-    
+
     def wait_for_health(self, logger=None, *args, **kwargs):
         time.sleep(0.5)
         return True
-        
+
     def is_healthy(self):
         return True
 
     @classmethod
     def stop(cls, instance=None):
         pass
-        
+
     def login(self):
         class MockSession:
             def __enter__(self): return self
             def __exit__(self, *args): pass
         return MockSession()
-        
+
     def reset_repo(self, session):
         time.sleep(0.4)
-        
+
     def pull_repo(self, session):
         time.sleep(0.4)
 
@@ -178,7 +184,7 @@ class MockPsrvService:
 
     def sync_tickets(self, session, distribution, release_name, tickets):
         time.sleep(1)
-        
+
     def get_release_info(self, session, distribution, release_name):
         time.sleep(0.3)
         return {
@@ -192,8 +198,8 @@ class MockPsrvService:
             ],
             "packageRules": [{"packageId": "com.hsoftware.demo.pkg1", "version": "1.0.0"}],
             "changeRequests": [
-                {"disabled": True, "note": "Old dummy CR", "ticketIds": ["ET-1001"]}
-            ]
+                {"disabled": True, "note": "Old dummy CR", "ticketIds": ["ET-1001"]},
+            ],
         }
 
     def create_dummy_cr(self, session, distribution, release_name):
@@ -207,11 +213,11 @@ class MockPsrvService:
                 {
                     "id": "com.hsoftware.demo.pkg1",
                     "latestVersion": "1.0.5",
-                    "versions": ["1.0.5", "1.0.4", "1.0.0"]
-                }
-            ]
+                    "versions": ["1.0.5", "1.0.4", "1.0.0"],
+                },
+            ],
         }
-        
+
     def find_outdated_packages(self, dummy_cr, psrv_repo):
         time.sleep(0.3)
         return [
@@ -219,8 +225,8 @@ class MockPsrvService:
                 "packageId": "com.hsoftware.demo.pkg1",
                 "version": "1.0.0",
                 "latestVersion": "1.0.5",
-                "penultimateVersion": "1.0.4"
-            }
+                "penultimateVersion": "1.0.4",
+            },
         ]
 
     def delete_cr(self, session, cr_url):

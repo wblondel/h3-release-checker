@@ -1,8 +1,10 @@
 from typing import Protocol
 
+
 class ProgressLogger(Protocol):
     def log(self, message: str, nl: bool = True) -> None:
         ...
+
 
 class ConsoleLogger:
     def log(self, message: str, nl: bool = True) -> None:

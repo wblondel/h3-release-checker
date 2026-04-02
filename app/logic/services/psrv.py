@@ -1,9 +1,10 @@
 """PSRV Service Class."""
 import os
 import subprocess  # noqa: S404
+from collections.abc import Callable
 from pathlib import Path
 from time import sleep
-from typing import Callable, Self
+from typing import Self
 
 import psutil
 import requests
@@ -59,7 +60,7 @@ class PsrvService:
             return MockPsrvService.from_config()
 
         psrv_config = config.services.psrv
-        
+
         return cls(
             java_path=get_java_exec_path(),
             psrv_path=get_psrv_jar_path(),
@@ -147,7 +148,7 @@ class PsrvService:
     def get_release_info(self, session: requests.Session, distribution: str, release_name: str) -> dict:
         """Get information about a specific release."""
         return session.get(
-            f"{self.server_url}/api/distribution/release/{distribution}/{release_name}"
+            f"{self.server_url}/api/distribution/release/{distribution}/{release_name}",
         ).json()
 
     def create_dummy_cr(self, session: requests.Session, distribution: str, release_name: str) -> dict:
@@ -226,13 +227,13 @@ class PsrvService:
         while elapsed < timeout:
             if self.is_healthy():
                 return True
-            
+
             if logger:
                 logger(".")
-                
+
             sleep(check_interval)
             elapsed += check_interval
-            
+
         return False
 
     @property

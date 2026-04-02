@@ -1,19 +1,20 @@
-from typing import Protocol, Any, List
-import requests
-from requests.adapters import HTTPAdapter, Retry
 from urllib.parse import urljoin
 
+import requests
 from ldap3.core.exceptions import LDAPException
+from requests.adapters import HTTPAdapter, Retry
+
 from app.logic.config import config
 from app.logic.services.ldap import LdapService
 from app.logic.utils.logger import ProgressLogger
+
 
 class TeamsService:
     def __init__(self, ldap_service: LdapService, logger: ProgressLogger):
         self.ldap_service = ldap_service
         self.logger = logger
-    
-    def tickets_list_to_formatted_string(self, ticket_ids: List[str], *, with_link: bool = False) -> str:
+
+    def tickets_list_to_formatted_string(self, ticket_ids: list[str], *, with_link: bool = False) -> str:
 
         return ", ".join(
             [
@@ -91,9 +92,7 @@ class TeamsService:
             ],
         }
 
-
     def entity_already_exists(self, entities, new_entity):
-
         """Check if an entity with the same mentioned ID already exists in the list."""
         return any(
             entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id")
@@ -101,7 +100,6 @@ class TeamsService:
         )
 
     def create_mention_entity(self, display_name: str, upn: str) -> dict:
-
         """Create a mention entity for Teams messaging."""
         return {
             "type": "mention",
@@ -125,7 +123,6 @@ class TeamsService:
         return tagged_people_text_block
 
     def add_display_name_to_tagged_people(self, display_name: str, tagged_people_text_block: str) -> str:
-
         """Add display name to tagged people text block if not already present."""
         if display_name not in tagged_people_text_block:
             if tagged_people_text_block:
@@ -278,7 +275,7 @@ class TeamsService:
                                 "columns": [
                                     {
                                         "width": 1,
-                                    } for _ in range(6) # Hardcoded 6 columns based on headers
+                                    } for _ in range(6)  # Hardcoded 6 columns based on headers
                                 ],
                                 "rows": tickets_by_assignee_rows,
                             },
@@ -341,4 +338,3 @@ class TeamsService:
             r.raise_for_status()
 
         self.logger.log("Done!")
-

@@ -1,21 +1,17 @@
 """Typer CLI application."""
-from typing import Annotated, Optional
-from time import sleep
-import sys
+from typing import Annotated
 
 import typer
+from jira import JIRAError
 from rich import print
 from rich.console import Console
 
-from app.logic.release_checker import ReleaseChecker
-from app.logic.utils.logger import ProgressLogger
 from app.logic.config import config
-from app.logic.services.psrv import PsrvService
+from app.logic.exceptions import JDKNotFoundError
+from app.logic.release_checker import ReleaseChecker
 from app.logic.services.java import JavaService
 from app.logic.services.jira import get_jira_service
-from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
-from app.logic.exceptions import JDKNotFoundError
-from jira import JIRAError
+from app.logic.services.psrv import PsrvService
 
 app = typer.Typer(help="Automated delivery manager CLI.")
 releases_app = typer.Typer(help="Release management commands.")
@@ -26,15 +22,17 @@ app.add_typer(tools_app, name="tools")
 
 console = Console()
 
+
 class TyperLogger:
     def log(self, message: str, nl: bool = True) -> None:
         console.print(message, end="\n" if nl else "")
+
 
 @releases_app.command()
 def check(
     project_key: Annotated[str, typer.Option("--project-key", "-p", help="Project key")] = "ET",
     release_prefix: Annotated[str, typer.Option("--release-prefix", "-r", help="Release prefix")] = "H3",
-    release: Annotated[Optional[str], typer.Option(help="Release to check. If none is provided, the latest will be determined automatically.")] = None,
+    release: Annotated[str | None, typer.Option(help="Release to check. If none is provided, the latest will be determined automatically.")] = None,
     stop_psrv: Annotated[bool, typer.Option("--stop-psrv/--no-stop-psrv", help="Stop the PSRV after checks are done.")] = True,
     start_psrv: Annotated[bool, typer.Option("--start-psrv/--no-start-psrv", help="Start the PSRV before doing the checks.")] = True,
     hard_reset_repo: Annotated[bool, typer.Option("--hard-reset-repo/--no-hard-reset-repo", help="Hard reset the repo before doing the checks.")] = True,
@@ -46,7 +44,7 @@ def check(
 ):
     """Check release."""
     logger = TyperLogger()
-    
+
     checker = ReleaseChecker(
         project_key=project_key,
         release_prefix=release_prefix,
@@ -60,13 +58,14 @@ def check(
         reply_to_message_id=reply_to_message_id,
         logger=logger,
     )
-    
+
     try:
         report = checker.check()
         print(report)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
         raise typer.Exit(code=1)
+
 
 @releases_app.command("get-latest")
 def get_latest(
@@ -87,7 +86,7 @@ def get_latest(
             project_key=project_key,
             starts_with=release_prefix,
         )
-        
+
         if not next_release:
             console.print("[yellow]No release found.[/yellow]")
             return
@@ -106,17 +105,17 @@ def get_latest(
 
 @tools_app.command("start")
 def start_tool(
-    name: Annotated[str, typer.Argument(help="Tool to start", show_choices=True)] = "psrv"
+    name: Annotated[str, typer.Argument(help="Tool to start", show_choices=True)] = "psrv",
 ):
     """Start the given tool."""
     if name == "psrv":
         console.print("Starting the PSRV...")
-        
+
         psrv = PsrvService.from_config()
 
         psrv.start()
         console.print(f"PSRV started with PID {psrv.pid}.")
-        
+
         console.print("Waiting for PSRV good health status...", end="")
         if psrv.wait_for_health(logger=lambda msg: console.print(msg, end="")):
             console.print("\n[green]PSRV health is good![/green]")
@@ -127,9 +126,10 @@ def start_tool(
         console.print(f"[red]Unknown tool: {name}[/red]")
         raise typer.Exit(code=1)
 
+
 @tools_app.command("stop")
 def stop_tool(
-    name: Annotated[str, typer.Argument(help="Tool to stop", show_choices=True)] = "psrv"
+    name: Annotated[str, typer.Argument(help="Tool to stop", show_choices=True)] = "psrv",
 ):
     """Stop the given tool."""
     if name == "psrv":
@@ -140,14 +140,15 @@ def stop_tool(
         console.print(f"[red]Unknown tool: {name}[/red]")
         raise typer.Exit(code=1)
 
+
 @tools_app.command("update")
 def update_tool(
-    names: Annotated[Optional[list[str]], typer.Argument(help="Tools to update")] = None
+    names: Annotated[list[str] | None, typer.Argument(help="Tools to update")] = None,
 ):
     """Update the given tools."""
     if not names:
         names = ["java", "psrv"]
-        
+
     if "java" in names:
         console.print("Installing Java...")
         try:
@@ -165,6 +166,7 @@ def update_tool(
             console.print(f"PSRV installed to: {psrv_path.resolve()}\n")
         except Exception as e:
              console.print(f"[red]Error updating PSRV: {e}[/red]")
+
 
 if __name__ == "__main__":
     app()
