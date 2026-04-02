@@ -34,7 +34,7 @@ packages = [
 optional = true
 
 [tool.poetry.group.dev.dependencies]
-ruff = "^0.15.7"
+ruff = "^0.15.8"
 pyclean = "^3.5.0"
 
 [build-system]
