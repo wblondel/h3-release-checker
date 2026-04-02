@@ -3,7 +3,7 @@ import re
 from functools import lru_cache
 from typing import Any
 
-from click import ClickException
+from app.logic.exceptions import JiraServiceError
 from jira import Issue
 from jira.client import ResultList
 from jira.resources import Version
@@ -97,7 +97,7 @@ class JiraService:
             release_name = release.name
         else:
             msg = f"Invalid release type: {type(release)}"
-            raise ClickException(msg)
+            raise JiraServiceError(msg)
 
         jql_query = f'project = {project_key} AND fixVersion = "{release_name}"'
 

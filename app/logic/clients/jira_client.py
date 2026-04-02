@@ -3,7 +3,7 @@ from http import HTTPStatus
 from typing import Any
 
 import requests
-from click import ClickException
+from app.logic.exceptions import JiraServiceError
 from jira import JIRA, Issue
 from jira.client import ResultList
 from jira.exceptions import JIRAError
@@ -56,13 +56,13 @@ class JiraClient:
         except JIRAError as e:
             if e.status_code == HTTPStatus.UNAUTHORIZED:
                 msg = "Authentication failed. Please check your credentials."
-                raise ClickException(msg) from e
+                raise JiraServiceError(msg) from e
 
             msg = f"Failed to connect to Jira: {e!s}"
-            raise ClickException(msg) from e
+            raise JiraServiceError(msg) from e
         except requests.exceptions.RequestException as e:
             msg = f"Network error connecting to Jira: {e!s}"
-            raise ClickException(msg) from e
+            raise JiraServiceError(msg) from e
 
     def get_issue(self, issue_key: str) -> Issue:
         """Get issue by key."""
@@ -71,10 +71,10 @@ class JiraClient:
         except JIRAError as e:
             if e.status_code == HTTPStatus.NOT_FOUND:
                 msg = f"Issue {issue_key} not found"
-                raise ClickException(msg) from e
+                raise JiraServiceError(msg) from e
 
             msg = f"Error fetching issue: {e!s}"
-            raise ClickException(msg) from e
+            raise JiraServiceError(msg) from e
 
     def search_issues(self, jql: str, max_results: int | bool = False) -> ResultList[Issue]:
         """Search issues using JQL."""

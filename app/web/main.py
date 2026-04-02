@@ -1,7 +1,6 @@
 """NiceGUI Web Application."""
 from nicegui import app, ui
 
-from fastapi import Request
 from app.web.tabs.release_check import release_check_tab
 from app.web.tabs.latest_release import get_latest_release_tab
 from app.web.tabs.tools_management import tools_management_tab
@@ -9,11 +8,8 @@ from app.web.tabs.history import history_tab
 
 def run_web():
     @ui.page('/')
-    def main_page(request: Request):
+    def main_page(tab_param: str = None, id_param: str = None):
         ui.markdown('## Release Check Audit').classes('text-center')
-        
-        tab_param = request.query_params.get('tab')
-        id_param = request.query_params.get('id')
 
         if tab_param == 'history':
             app.storage.user['active_tab'] = 'History'
