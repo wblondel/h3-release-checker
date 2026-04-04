@@ -35,8 +35,8 @@ def tools_management_tab():
                         psrv_log.push("PSRV is Healthy!")
                         ui.notify("PSRV is Healthy!", type="positive")
                     else:
-                         psrv_log.push("PSRV failed to start (timeout).")
-                         ui.notify("PSRV failed to start.", type="negative")
+                        psrv_log.push("PSRV failed to start (timeout).")
+                        ui.notify("PSRV failed to start.", type="negative")
 
                 except Exception as e:
                     psrv_log.push(f"Error: {e}")

@@ -92,12 +92,21 @@ class ReleaseReportGenerator:
             is_in_jira = (issue.key in jira_release_tickets_ids)
             is_in_both = (is_in_psrv and is_in_jira)
 
-            has_disabled_cr = any(issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr["ticketIds"])
+            has_disabled_cr = any(
+                issue.key == tId
+                for disabled_cr in psrv_disabled_crs
+                for tId in disabled_cr["ticketIds"]
+            )
 
             fix_version_psrv = next(
-                (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key), None)
-            h3_packages_psrv = next((item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
-                                    None)
+                (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                None,
+            )
+
+            h3_packages_psrv = next(
+                (item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                None,
+            )
 
             if is_in_psrv:
                 if not h3_packages_psrv:
@@ -227,10 +236,23 @@ class ReleaseReportGenerator:
     ) -> dict[Any, dict[str, list[str]]]:
         tickets_by_assignee = {}
 
-        invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
-        invalid_fix_versions_psrv = [t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True]
+        invalid_fix_versions_jira = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.fix_version_status_jira is False
+        ]
 
-        tickets_with_invalid_pkgs = [t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv]
+        invalid_fix_versions_psrv = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.fix_version_status_psrv is False and t.is_on_psrv is True
+        ]
+
+        tickets_with_invalid_pkgs = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.is_on_psrv is True and t.h3_invalid_packages_psrv
+        ]
 
         for ticket in tickets_summary:
             ticket_id = ticket.ticket_id

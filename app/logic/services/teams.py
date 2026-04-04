@@ -165,8 +165,23 @@ class TeamsService:
 
         return tagged_people_text_block
 
-    def create_message(self, card_data: dict, tickets_by_assignee_rows: list, entities: list, tagged_people_text_block: str, reply_to_message_id: str, execution_id: str = None) -> dict:
+    def create_message(
+        self,
+        card_data: dict,
+        tickets_by_assignee_rows: list,
+        entities: list,
+        tagged_people_text_block: str,
+        reply_to_message_id: str,
+        execution_id: str | None = None,
+    ) -> dict:
         """Create the Teams message dictionary."""
+        release_name_text = f"{card_data['project']['name']} - {card_data['release']['name']}"
+
+        if card_data["release"]["startDateUtc"]:
+            start_date_text = f"Created {card_data['release']['startDateUtc']:%Y/%m/%d}"
+        else:
+            start_date_text = "No start date"
+
         return {
             "type": "message",
             "attachments": [
@@ -186,8 +201,7 @@ class TeamsService:
                                                 "type": "Image",
                                                 "style": "Person",
                                                 "url": f"{card_data['project']['avatar']}",
-                                                "altText": f"{card_data['project']['name']} - "
-                                                           f"{card_data['release']['name']}",
+                                                "altText": release_name_text,
                                                 "size": "Small",
                                             },
                                         ],
@@ -199,14 +213,13 @@ class TeamsService:
                                             {
                                                 "type": "TextBlock",
                                                 "weight": "Bolder",
-                                                "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
+                                                "text": release_name_text,
                                                 "wrap": "true",
                                             },
                                             {
                                                 "type": "TextBlock",
                                                 "spacing": "None",
-                                                "text": f"Created {card_data['release']['startDateUtc']:%Y/%m/%d}"
-                                                if card_data["release"]["startDateUtc"] else "No start date",
+                                                "text": start_date_text,
                                                 "isSubtle": "true",
                                                 "wrap": "true",
                                             },
@@ -267,7 +280,7 @@ class TeamsService:
                         "body": [
                             {
                                 "type": "TextBlock",
-                                "text": f"{card_data['project']['name']} - {card_data['release']['name']}",
+                                "text": release_name_text,
                                 "wrap": "true",
                             },
                             {

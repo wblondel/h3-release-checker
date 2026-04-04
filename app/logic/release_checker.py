@@ -138,8 +138,16 @@ class ReleaseChecker:
         self.logger.log("Done!")
 
         # Extract Unready & Invalid
-        unready_tickets = [t.key for t in jira_release_tickets if t.fields.status.statusCategory.key != "done"]
-        tickets_with_invalid_pkgs = [t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv]
+        unready_tickets = [
+            t.key
+            for t in jira_release_tickets
+            if t.fields.status.statusCategory.key != "done"
+        ]
+        tickets_with_invalid_pkgs = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.is_on_psrv is True and t.h3_invalid_packages_psrv
+        ]
 
         # Send Teams Notification
         self._send_teams_notification(
@@ -152,8 +160,10 @@ class ReleaseChecker:
         # Save History at the very end to capture all logs
         self.logger.log("Saving history... ", nl=False)
 
-        # Re-calculate tickets_by_assignee to persist it (it's calculated inside _send_teams_notification but not returned)
+        # Re-calculate tickets_by_assignee to persist it
+        # (it's calculated inside _send_teams_notification but not returned)
         # We need to call it here to get the data structure for history
+        # TODO(<wblondel>): Refactor this to avoid recalculating
         tickets_by_assignee = self.report_generator.analyze_tickets_by_assignee(
             tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets,
         )
@@ -266,7 +276,7 @@ class ReleaseChecker:
     def _start_psrv_service(self, psrv_config):
         """Start the PSRV service if requested."""
         if not self.start_psrv:
-             return None
+            return None
 
         self.logger.log("Starting the PSRV... ", nl=False)
         psrv = MockPsrvService.from_config() if config.services.demo_mode else PsrvService.from_config()
@@ -360,31 +370,63 @@ class ReleaseChecker:
         ]
 
         # Determine invalid fix versions for stats
-        invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
-        invalid_fix_versions_psrv = [t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True]
+        invalid_fix_versions_jira = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.fix_version_status_jira is False
+        ]
+
+        invalid_fix_versions_psrv = [
+            t.ticket_id
+            for t in tickets_summary
+            if t.fix_version_status_psrv is False and t.is_on_psrv is True
+        ]
+
         # @see https://hsoftware.atlassian.net/browse/ET-39439
         unique_invalid_fv = list(set(invalid_fix_versions_psrv + invalid_fix_versions_jira))
 
+        dt_now_formated = datetime.datetime.now(datetime.UTC).strftime("%Y/%m/%d %H:%M:%S")
+        start_date_formated = datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d")
+        release_url = urljoin(
+            config.services.jira.base_url,
+            f"/projects/{self.project_key}/versions/{next_release.id}/tab/release-report-all-issues",
+        )
+
         card_data = {
             "title": f"Release Report {next_release.name}",
-            "description": f"Release report generated at {datetime.datetime.now(datetime.UTC).strftime('%Y/%m/%d %H:%M:%S')} UTC.",
+            "description": f"Release report generated at {dt_now_formated} UTC.",
             "project": {"name": "ET", "avatar": data_uri},
             "release": {
                 "name": next_release.name,
-                "startDateUtc": datetime.datetime.strptime(next_release.startDate, "%Y-%m-%d") if hasattr(next_release, "startDate") else None,
-                "url": urljoin(
-                    config.services.jira.base_url,
-                    f"/projects/{self.project_key}/versions/{next_release.id}/tab/release-report-all-issues",
-                ),
+                "startDateUtc": start_date_formated if hasattr(next_release, "startDate") else None,
+                "url": release_url,
             },
             "viewUrl": "https://adaptivecards.io",
             "properties": [
-                {"title": "Tickets missing in PSRV", "value": f"{len(tickets_only_in_jira)}"},
-                {"title": "Invalid FV", "value": f"{len(unique_invalid_fv)}"},
-                {"title": "Disabled CRs", "value": f"{len(psrv_disabled_crs)}"},
-                {"title": "Outdated pkgs", "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else 'None'}"},
-                {"title": "Invalid H3 pkgs", "value": f"{len(tickets_with_invalid_pkgs)}"},
-                {"title": "Unready tickets", "value": f"{len(unready_tickets)}"},
+                {
+                    "title": "Tickets missing in PSRV",
+                    "value": f"{len(tickets_only_in_jira)}",
+                },
+                {
+                    "title": "Invalid FV",
+                    "value": f"{len(unique_invalid_fv)}",
+                },
+                {
+                    "title": "Disabled CRs",
+                    "value": f"{len(psrv_disabled_crs)}",
+                },
+                {
+                    "title": "Outdated pkgs",
+                    "value": f"{', '.join(outdated_packages_f) if outdated_packages_f else 'None'}",
+                },
+                {
+                    "title": "Invalid H3 pkgs",
+                    "value": f"{len(tickets_with_invalid_pkgs)}",
+                },
+                {
+                    "title": "Unready tickets",
+                    "value": f"{len(unready_tickets)}",
+                },
             ],
         }
 
@@ -392,7 +434,15 @@ class ReleaseChecker:
             tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets,
         )
 
-        tickets_by_assignee_headers = ["Assignee", "Missing PSRV", "Invalid FV", "Disabled CRs", "Invalid H3 Pkgs", "Unready"]
+        tickets_by_assignee_headers = [
+            "Assignee",
+            "Missing PSRV",
+            "Invalid FV",
+            "Disabled CRs",
+            "Invalid H3 Pkgs",
+            "Unready",
+        ]
+
         tickets_by_assignee_rows = [{
             "type": "TableRow",
             "cells": [
@@ -460,7 +510,9 @@ class ReleaseChecker:
                                 )
                 else:
                     entity = self.teams_service.create_mention_entity(assignee.displayName, assignee_upn)
-                    tagged_people_text_block = self.teams_service.add_entity_to_tagged_people(entity, entities, tagged_people_text_block)
+                    tagged_people_text_block = self.teams_service.add_entity_to_tagged_people(
+                        entity, entities, tagged_people_text_block,
+                    )
             else:
                 tagged_people_text_block = self.teams_service.add_display_name_to_tagged_people(
                     assignee.displayName, tagged_people_text_block,

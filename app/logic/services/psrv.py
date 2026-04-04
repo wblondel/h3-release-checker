@@ -1,6 +1,7 @@
 """PSRV Service Class."""
 import os
 import subprocess  # noqa: S404
+import time
 from collections.abc import Callable
 from pathlib import Path
 from time import sleep
@@ -12,6 +13,7 @@ from psutil import NoSuchProcess
 from requests import RequestException
 
 from app.logic.config import config
+from app.logic.services.mock_services import MockPsrvService
 from app.logic.utils.file_manager import download_file, move_to_storage
 from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
@@ -56,7 +58,6 @@ class PsrvService:
     def from_config(cls) -> Self:
         """Create a PsrvService instance from the global configuration."""
         if getattr(config.services, "demo_mode", False):
-            from app.logic.services.mock_services import MockPsrvService
             return MockPsrvService.from_config()
 
         psrv_config = config.services.psrv
@@ -212,7 +213,12 @@ class PsrvService:
         else:
             return True
 
-    def wait_for_health(self, timeout: int = 300, check_interval: int = 2, logger: Callable[[str], None] | None = None) -> bool:
+    def wait_for_health(
+        self,
+        timeout: int = 300,
+        check_interval: int = 2,
+        logger: Callable[[str], None] | None = None,
+    ) -> bool:
         """Wait for the PSRV to become healthy.
 
         Args:
@@ -328,7 +334,6 @@ class PsrvService:
             Any errors raised during file download or file movement operations.
         """
         if getattr(config.services, "demo_mode", False):
-            import time
             time.sleep(1)
             return Path("/mock/dir/psrv.jar")
 

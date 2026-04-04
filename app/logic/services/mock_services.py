@@ -2,6 +2,9 @@
 import time
 from typing import Any
 
+from jira import Issue
+from jira.resources import Version
+
 
 class MockObj:
     """Generic object for mocking Jira responses that use dot notation."""
@@ -67,8 +70,6 @@ class MockJiraService:
         pass
 
     def get_next_release(self, project_key: str, starts_with: str | None = None):
-        from jira.resources import Version
-
         # We pass dummy options/session for init
         v = Version(None, None)
         v.name = f"{starts_with}-2026.1"
@@ -79,8 +80,6 @@ class MockJiraService:
         return v
 
     def get_issues_in_release(self, project_key: str, release, *, exclude_internal: bool = False):
-        from jira import Issue
-
         class MockUser:
             def __init__(self, display_name: str, email_address: str):
                 self.displayName = display_name
@@ -119,14 +118,25 @@ class MockJiraService:
 
         # We return a mix of Done and In Progress (unready) to show warnings
         return [
-            create_mock_issue("ET-1001", "Update database auth", "Done", "done", "John Doe", "jdoe@hsoftware.com"),
-            create_mock_issue("ET-1002", "Fix UI Bug", "In Progress", "indeterminate", "Jane Smith", "jsmith@hsoftware.com"),
-            create_mock_issue("ET-1003", "Security Patch", "Done", "done", "John Doe", "jdoe@hsoftware.com"),
-            create_mock_issue("ET-1004", "Refactor Backend", "Done", "done", "Jane Smith", "jsmith@hsoftware.com"),
+            create_mock_issue(
+                "ET-1001", "Update database auth", "Done", "done",
+                "John Doe", "jdoe@hsoftware.com",
+            ),
+            create_mock_issue(
+                "ET-1002", "Fix UI Bug", "In Progress", "indeterminate",
+                "Jane Smith", "jsmith@hsoftware.com",
+            ),
+            create_mock_issue(
+                "ET-1003", "Security Patch", "Done", "done",
+                "John Doe", "jdoe@hsoftware.com",
+            ),
+            create_mock_issue(
+                "ET-1004", "Refactor Backend", "Done", "done",
+                "Jane Smith", "jsmith@hsoftware.com",
+            ),
         ]
 
     def get_issue(self, issue_key: str):
-        from jira import Issue
         issue = Issue(None, None)
         issue.key = issue_key
         issue.fields = MockObj(
@@ -143,7 +153,10 @@ class MockJiraService:
 
     def get_image_data_for_project(self, project_key: str) -> bytes | None:
         # Return an empty GIF avatar base64
-        return b"GIF89a\x01\x00\x01\x00\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        return (
+            b"GIF89a\x01\x00\x01\x00\x00\x00\x00!\xf9\x04\x01\x00\x00\x00"
+            b"\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        )
 
 
 class MockPsrvService:

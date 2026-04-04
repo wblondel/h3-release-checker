@@ -36,7 +36,7 @@ class JavaService:
 
         The function handles file operations, ensuring the existing files are replaced properly,
         and cleans up temporary files once the process is complete.
-        
+
         Args:
             progress_callback: Optional callback for progress (0.0 to 1.0).
 
@@ -49,11 +49,10 @@ class JavaService:
             Path: The path to the updated JDK installation directory.
         """
         if getattr(config.services, "demo_mode", False):
-            import time
             if progress_callback:
                 for i in range(1, 101):
                     progress_callback(i / 100)
-                    time.sleep(0.01)
+                    sleep(0.01)
             return Path("/mock/dir/zulu17")
 
         temp_extract_path: Path = config.cache.path / "bin" / "zulu"
@@ -79,7 +78,13 @@ class JavaService:
         return target_folder
 
     @classmethod
-    def _install_java(cls, latest_package: dict[str, Any], temp_extract_path: Path, target_folder: Path, progress_callback: Callable[[float], None] | None = None) -> None:
+    def _install_java(
+        cls,
+        latest_package: dict[str, Any],
+        temp_extract_path: Path,
+        target_folder: Path,
+        progress_callback: Callable[[float], None] | None = None,
+    ) -> None:
         """Download and install the Java package."""
         # Split progress: 50% download, 50% extract
 
@@ -95,7 +100,7 @@ class JavaService:
         )
 
         def extract_progress(p: float):
-             if progress_callback:
+            if progress_callback:
                 progress_callback(0.5 + (p * 0.5))
 
         extract_with_progress(file, temp_extract_path, progress_callback=extract_progress)

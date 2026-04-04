@@ -39,8 +39,8 @@ def get_latest_release_tab():
                 date = getattr(next_release, "releaseDate", "No release date")
 
                 l_result.content = f"""
-                    **Name:** {next_release.name}  
-                    **Status:** <span style="color:{color}">{status}</span>  
+                    **Name:** {next_release.name}
+                    **Status:** <span style="color:{color}">{status}</span>
                     **Date:** {date}
                     """
             except Exception as e:

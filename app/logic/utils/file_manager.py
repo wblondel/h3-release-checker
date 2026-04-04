@@ -131,7 +131,7 @@ def extract_with_progress(
 
         if progress_callback:
             # Use callback
-             for file in zip_ref.filelist:
+            for file in zip_ref.filelist:
                 if is_symlink(file):
                     target = zip_ref.read(file).decode()
                     link_path = extract_path / file.filename
@@ -157,7 +157,7 @@ def extract_with_progress(
                     progress_callback(extracted_size / total_size)
 
         else:
-             # Use tqdm
+            # Use tqdm
             with tqdm(
                     total=total_size,
                     unit="B",

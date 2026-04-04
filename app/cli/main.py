@@ -30,17 +30,86 @@ class TyperLogger:
 
 @releases_app.command()
 def check(
-    project_key: Annotated[str, typer.Option("--project-key", "-p", help="Project key")] = "ET",
-    release_prefix: Annotated[str, typer.Option("--release-prefix", "-r", help="Release prefix")] = "H3",
-    release: Annotated[str | None, typer.Option(help="Release to check. If none is provided, the latest will be determined automatically.")] = None,
-    stop_psrv: Annotated[bool, typer.Option("--stop-psrv/--no-stop-psrv", help="Stop the PSRV after checks are done.")] = True,
-    start_psrv: Annotated[bool, typer.Option("--start-psrv/--no-start-psrv", help="Start the PSRV before doing the checks.")] = True,
-    hard_reset_repo: Annotated[bool, typer.Option("--hard-reset-repo/--no-hard-reset-repo", help="Hard reset the repo before doing the checks.")] = True,
-    update_tools: Annotated[bool, typer.Option("--update-tools/--no-update-tools", help="Update the tools before doing the checks.")] = True,
-    resync_tickets: Annotated[bool, typer.Option("--resync-tickets/--no-resync-tickets", help="Resync all tickets before doing the checks.")] = True,
-    push_commit: Annotated[bool, typer.Option("--push-commit/--no-push-commit", help="Push the 'Refresh tickets' commit after synchronization.")] = False,
-    reply_to_message_id: Annotated[str, typer.Option(help="ID of the Teams Channel Message ID to reply to.")] = "",
-    show_done_each_step: Annotated[bool, typer.Option("--show-done-each-step/--no-show-done-each-step", help="On each step, write 'Done!' at the end of line when done.")] = False,
+    project_key: Annotated[
+        str,
+        typer.Option("--project-key", "-p", help="Project key"),
+    ] = "ET",
+
+    release_prefix: Annotated[
+        str,
+        typer.Option("--release-prefix", "-r", help="Release prefix"),
+    ] = "H3",
+
+    release: Annotated[
+        str | None,
+        typer.Option(
+            help=(
+                "Release to check. If none is provided, the latest will "
+                "be determined automatically."
+            ),
+        ),
+    ] = None,
+
+    stop_psrv: Annotated[
+        bool,
+        typer.Option(
+            "--stop-psrv/--no-stop-psrv",
+            help="Stop the PSRV after checks are done.",
+        ),
+    ] = True,
+
+    start_psrv: Annotated[
+        bool,
+        typer.Option(
+            "--start-psrv/--no-start-psrv",
+            help="Start the PSRV before doing the checks.",
+        ),
+    ] = True,
+
+    hard_reset_repo: Annotated[
+        bool,
+        typer.Option(
+            "--hard-reset-repo/--no-hard-reset-repo",
+            help="Hard reset the repo before doing the checks.",
+        ),
+    ] = True,
+
+    update_tools: Annotated[
+        bool,
+        typer.Option(
+            "--update-tools/--no-update-tools",
+            help="Update the tools before doing the checks.",
+        ),
+    ] = True,
+
+    resync_tickets: Annotated[
+        bool,
+        typer.Option(
+            "--resync-tickets/--no-resync-tickets",
+            help="Resync all tickets before doing the checks.",
+        ),
+    ] = True,
+
+    push_commit: Annotated[
+        bool,
+        typer.Option(
+            "--push-commit/--no-push-commit",
+            help="Push the 'Refresh tickets' commit after synchronization.",
+        ),
+    ] = False,
+
+    reply_to_message_id: Annotated[
+        str,
+        typer.Option(help="ID of the Teams Channel Message ID to reply to."),
+    ] = "",
+
+    show_done_each_step: Annotated[
+        bool,
+        typer.Option(
+            "--show-done-each-step/--no-show-done-each-step",
+            help="On each step, write 'Done!' at the end of line when done.",
+        ),
+    ] = False,
 ):
     """Check release."""
     logger = TyperLogger()
@@ -93,7 +162,11 @@ def get_latest(
 
         release_status = "[green]Released[/green]" if next_release.released else "[red]Unreleased[/red]"
         release_date = getattr(next_release, "releaseDate", "No release date")
-        console.print(f"[bold blue][LATEST][/bold blue] Name: {next_release.name} | {release_status} | Release Date: {release_date}")
+        console.print(
+            f"[bold blue][LATEST][/bold blue] Name: {next_release.name} "
+            f"| {release_status} "
+            f"| Release Date: {release_date}",
+        )
 
     except JIRAError as e:
         console.print(f"[bold red]Jira Error:[/bold red] {e.text}")
@@ -157,7 +230,7 @@ def update_tool(
         except JDKNotFoundError as e:
             console.print(f"[red]{e}[/red]")
         except Exception as e:
-             console.print(f"[red]Error updating Java: {e}[/red]")
+            console.print(f"[red]Error updating Java: {e}[/red]")
 
     if "psrv" in names:
         console.print("Installing PSRV...")
@@ -165,7 +238,7 @@ def update_tool(
             psrv_path = PsrvService.update_psrv()
             console.print(f"PSRV installed to: {psrv_path.resolve()}\n")
         except Exception as e:
-             console.print(f"[red]Error updating PSRV: {e}[/red]")
+            console.print(f"[red]Error updating PSRV: {e}[/red]")
 
 
 if __name__ == "__main__":

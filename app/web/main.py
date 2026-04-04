@@ -9,7 +9,7 @@ from app.web.tabs.tools_management import tools_management_tab
 
 def run_web():
     @ui.page("/")
-    def main_page(tab_param: str = None, id_param: str = None):
+    def main_page(tab_param: str | None = None, id_param: str | None = None):
         ui.markdown("## Release Check Audit").classes("text-center")
 
         if tab_param == "history":
