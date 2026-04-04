@@ -1,4 +1,5 @@
 """Tools Management Tab."""
+
 import asyncio
 
 from nicegui import ui
@@ -7,15 +8,15 @@ from app.logic.services.java import JavaService
 from app.logic.services.psrv import PsrvService
 
 
-def tools_management_tab():
+def tools_management_tab() -> None:  # noqa: C901, PLR0915
+    """Render the tools management UI tab."""
     with ui.row().classes("w-full gap-4 justify-center"):
-
         # PSRV Control
         with ui.card().classes("w-1/2 p-4 max-w-md"):
             ui.label("PSRV Control").classes("text-xl font-bold mb-4")
             psrv_log = ui.log().classes("w-full h-40 font-mono text-xs bg-gray-100 p-2 mb-2")
 
-            async def start_psrv_action():
+            async def start_psrv_action() -> None:
                 btn_start.disable()
                 btn_stop.disable()
                 psrv_log.push("Starting PSRV...")
@@ -28,7 +29,7 @@ def tools_management_tab():
                     loop = asyncio.get_running_loop()
                     is_healthy = await loop.run_in_executor(
                         None,
-                        lambda: psrv.wait_for_health(logger=lambda msg: psrv_log.push(msg)),
+                        lambda: psrv.wait_for_health(logger=psrv_log.push),
                     )
 
                     if is_healthy:
@@ -38,13 +39,13 @@ def tools_management_tab():
                         psrv_log.push("PSRV failed to start (timeout).")
                         ui.notify("PSRV failed to start.", type="negative")
 
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     psrv_log.push(f"Error: {e}")
                 finally:
                     btn_start.enable()
                     btn_stop.enable()
 
-            async def stop_psrv_action():
+            def stop_psrv_action() -> None:
                 btn_start.disable()
                 btn_stop.disable()
                 psrv_log.push("Stopping PSRV...")
@@ -52,7 +53,7 @@ def tools_management_tab():
                     PsrvService.stop()
                     psrv_log.push("PSRV Stopped.")
                     ui.notify("PSRV Stopped.")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     psrv_log.push(f"Error: {e}")
                 finally:
                     btn_start.enable()
@@ -72,7 +73,7 @@ def tools_management_tab():
 
             progress_container.visible = True
 
-            async def update_java_action():
+            async def update_java_action() -> None:
                 btn_java.disable()
                 progress_container.visible = True
                 param_progress.value = 0
@@ -82,12 +83,13 @@ def tools_management_tab():
 
                 last_progress = [-1.0]
 
-                def progress_callback(p: float):
-                    if p - last_progress[0] >= 0.01 or p >= 1.0:
+                def progress_callback(p: float) -> None:
+                    if p - last_progress[0] >= 0.01 or p >= 1.0:  # noqa: PLR2004
                         last_progress[0] = p
 
-                        def update():
+                        def update() -> None:
                             param_progress.set_value(p)
+
                         loop.call_soon_threadsafe(update)
 
                 try:
@@ -97,13 +99,13 @@ def tools_management_tab():
                     )
                     update_log.push(f"Java updated: {path}")
                     ui.notify("Java updated", type="positive")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     update_log.push(f"Error: {e}")
                 finally:
                     btn_java.enable()
                     progress_container.visible = True
 
-            async def update_psrv_action():
+            async def update_psrv_action() -> None:
                 btn_psrv.disable()
                 progress_container.visible = True
                 param_progress.value = 0
@@ -113,12 +115,13 @@ def tools_management_tab():
 
                 last_progress = [-1.0]
 
-                def progress_callback(p: float):
-                    if p - last_progress[0] >= 0.01 or p >= 1.0:
+                def progress_callback(p: float) -> None:
+                    if p - last_progress[0] >= 0.01 or p >= 1.0:  # noqa: PLR2004
                         last_progress[0] = p
 
-                        def update():
+                        def update() -> None:
                             param_progress.set_value(p)
+
                         loop.call_soon_threadsafe(update)
 
                 try:
@@ -128,7 +131,7 @@ def tools_management_tab():
                     )
                     update_log.push(f"PSRV updated: {path}")
                     ui.notify("PSRV updated", type="positive")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     update_log.push(f"Error: {e}")
                 finally:
                     btn_psrv.enable()

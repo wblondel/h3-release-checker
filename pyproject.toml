@@ -55,7 +55,16 @@ ignore = [
     "CPY001",
     "DTZ005",
     "DTZ007",
+    "PLR0913",
+    "PLR0917",
+    "FBT001",
+    "FBT002",
+    "COM812",
+    "ANN401",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"app/logic/services/mock_services.py" = ["ANN", "ARG", "PLR", "D"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

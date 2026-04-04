@@ -1,4 +1,5 @@
 """PSRV Service Class."""
+
 import os
 import subprocess  # noqa: S404
 import time
@@ -22,22 +23,22 @@ class PsrvService:
     """Service for interacting with PSRV."""
 
     def __init__(
-            self,
-            java_path: Path,
-            psrv_path: Path,
-            horizon_home_path: Path,
-            server_url: str,
-            http_port: int,
-            agent_port: int,
-            websocket_port: int,
-            env: str,
-            ssh_private_key: str,
-            setup: str,
-            artifactory_host: str,
-            remote_repository: str,
-            *,
-            open_browser: bool,
-    ):
+        self,
+        java_path: Path,
+        psrv_path: Path,
+        horizon_home_path: Path,
+        server_url: str,
+        http_port: int,
+        agent_port: int,
+        websocket_port: int,
+        env: str,
+        ssh_private_key: str,
+        setup: str,
+        artifactory_host: str,
+        remote_repository: str,
+        *,
+        open_browser: bool,
+    ) -> None:
         """Initialize the PSRV service."""
         self.java_path = java_path
         self.psrv_path = psrv_path
@@ -56,7 +57,11 @@ class PsrvService:
 
     @classmethod
     def from_config(cls) -> Self:
-        """Create a PsrvService instance from the global configuration."""
+        """Create a PsrvService instance from the global configuration.
+
+        Returns:
+            A PsrvService instance.
+        """
         if getattr(config.services, "demo_mode", False):
             return MockPsrvService.from_config()
 
@@ -78,7 +83,7 @@ class PsrvService:
             open_browser=psrv_config.open_browser,
         )
 
-    def start(self):
+    def start(self) -> None:
         """Start the PSRV."""
         env = os.environ.copy()
         self.horizon_home_path.mkdir(parents=True, exist_ok=True)
@@ -92,18 +97,30 @@ class PsrvService:
             "-DredirectOutput=false",
             "-Dfile.encoding=UTF-8",
             # To enable debug mode: -Ddebug=true,
-            "-jar", psrv_path_resolved,
-            "-shallowClone", "true",  # default is true
-            "-serverUrl", self.server_url,
-            "-httpPort", str(self.http_port),
-            "-agentPort", str(self.agent_port),
-            "-websocketPort", str(self.websocket_port),
-            "-env", self.env,
-            "-sshPrivateKey", self.ssh_private_key,
-            "-setup", self.setup,
-            "-artifactoryHost", self.artifactory_host,
-            "-remoteRepository", self.remote_repository,
-            "-openBrowser", str(self.open_browser).lower(),
+            "-jar",
+            psrv_path_resolved,
+            "-shallowClone",
+            "true",  # default is true
+            "-serverUrl",
+            self.server_url,
+            "-httpPort",
+            str(self.http_port),
+            "-agentPort",
+            str(self.agent_port),
+            "-websocketPort",
+            str(self.websocket_port),
+            "-env",
+            self.env,
+            "-sshPrivateKey",
+            self.ssh_private_key,
+            "-setup",
+            self.setup,
+            "-artifactoryHost",
+            self.artifactory_host,
+            "-remoteRepository",
+            self.remote_repository,
+            "-openBrowser",
+            str(self.open_browser).lower(),
         ]
 
         process = subprocess.Popen(  # noqa: S603
@@ -118,7 +135,11 @@ class PsrvService:
         self.process = process
 
     def login(self) -> requests.Session:
-        """Login to PSRV and return an authenticated session."""
+        """Login to PSRV and return an authenticated session.
+
+        Returns:
+            The authenticated requests loop session.
+        """
         session = requests.Session()
         session.post(
             url=f"{self.server_url}/api/login",
@@ -138,7 +159,7 @@ class PsrvService:
         """Push changes to the remote repository."""
         session.post(f"{self.server_url}/api/repo/push/repo").raise_for_status()
 
-    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str, tickets: list) -> None:
+    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str, tickets: list) -> None:  # noqa: ARG002
         """Sync tickets for a given release."""
         # Note: 'tickets' arg currently unused in payload but kept for signature consistency if needed later
         session.post(
@@ -147,13 +168,21 @@ class PsrvService:
         ).raise_for_status()
 
     def get_release_info(self, session: requests.Session, distribution: str, release_name: str) -> dict:
-        """Get information about a specific release."""
+        """Get information about a specific release.
+
+        Returns:
+            Dictionary containing release information from PSRV.
+        """
         return session.get(
             f"{self.server_url}/api/distribution/release/{distribution}/{release_name}",
         ).json()
 
     def create_dummy_cr(self, session: requests.Session, distribution: str, release_name: str) -> dict:
-        """Create a dummy change request."""
+        """Create a dummy change request.
+
+        Returns:
+            Dictionary containing the created dummy change request details.
+        """
         return session.post(
             url=f"{self.server_url}/api/distribution/changeRequest/{distribution}/{release_name}",
             json={"ticketIds": [], "note": "dummy-cr"},
@@ -164,11 +193,19 @@ class PsrvService:
         session.delete(f"{self.server_url}{cr_url}").raise_for_status()
 
     def get_repo_info(self, session: requests.Session) -> dict:
-        """Get repository information."""
+        """Get repository information.
+
+        Returns:
+            Dictionary containing full repository details.
+        """
         return session.get(f"{self.server_url}/api/repository").json()
 
-    def find_outdated_packages(self, dummy_cr: dict, psrv_repo: dict) -> list[dict]:
-        """Find outdated packages using the dummy CR and repo info."""
+    def find_outdated_packages(self, dummy_cr: dict, psrv_repo: dict) -> list[dict]:  # noqa: PLR6301
+        """Find outdated packages using the dummy CR and repo info.
+
+        Returns:
+            List of outdated package dictionaries.
+        """
         dummy_cr_package_rules = dummy_cr.get("packageRules", [])
         psrv_repo_packages = psrv_repo.get("packages", [])
         outdated_packages = []
@@ -191,7 +228,7 @@ class PsrvService:
                 })
         return outdated_packages
 
-    def is_healthy(self):
+    def is_healthy(self) -> bool:
         """Check the health status of the PSRV.
 
         This method attempts to send a GET request to the configured server URL
@@ -262,7 +299,7 @@ class PsrvService:
         return instance_pid
 
     @classmethod
-    def stop(cls, instance=None):
+    def stop(cls, instance: subprocess.Popen | None = None) -> None:
         """Terminate the PSRV process.
 
         Terminates the PSRV process that corresponds to the specified instance, or terminates

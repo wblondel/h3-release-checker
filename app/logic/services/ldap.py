@@ -1,5 +1,7 @@
 """LDAP Service class."""
 
+from typing import Any
+
 from ldap3 import ALL, SUBTREE, Connection, Server
 from ldap3.utils.conv import escape_filter_chars
 
@@ -8,15 +10,15 @@ class LdapService:
     """Service for interacting with an Active Directory LDAP server."""
 
     def __init__(
-            self,
-            server_url: str,
-            base_dn: str,
-            username: str,
-            password: str | None = None,
-            domain: str | None = None,
-            *,
-            use_ssl: bool = True,
-    ):
+        self,
+        server_url: str,
+        base_dn: str,
+        username: str,
+        password: str | None = None,
+        domain: str | None = None,
+        *,
+        use_ssl: bool = True,
+    ) -> None:
         """Initialize the LdapService with server details and user credentials."""
         self.server_url = server_url
         self.base_dn = base_dn
@@ -25,7 +27,7 @@ class LdapService:
         self.domain = domain
         self.use_ssl = use_ssl
 
-    def get_users_by_email(self, email_to_search):
+    def get_users_by_email(self, email_to_search: str) -> list[dict[str, Any]]:
         """Perform a search on the Active Directory for the given email address.
 
         Args:
@@ -36,9 +38,6 @@ class LdapService:
                   - userPrincipalName (str or None)
                   - mail (str or None)
                   - proxyAddresses (list or None)
-
-        Raises:
-            ldap3.core.exceptions.LDAPException: If an error occurs during the LDAP operation.
         """
         safe_email = escape_filter_chars(email_to_search)
         search_filter = f"(|(mail={safe_email})(proxyAddresses=smtp:{safe_email})(proxyAddresses=SMTP:{safe_email}))"
@@ -76,7 +75,12 @@ class LdapService:
             if connection is not None and connection.bound:
                 connection.unbind()
 
-    def check_connection(self):
+    def check_connection(self) -> bool:
+        """Check if the LDAP connection can be established.
+
+        Returns:
+            True if connection is successful, False otherwise.
+        """
         server = Server(self.server_url, get_info=ALL, use_ssl=self.use_ssl)
 
         return Connection(

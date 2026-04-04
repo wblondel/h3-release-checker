@@ -4,6 +4,7 @@ This module defines the `DotDict` class, which extends the standard dictionary
 to allow attribute-style access for its keys. Nested dictionaries are automatically
 converted to `DotDict` instances for consistent access.
 """
+
 from collections import UserDict
 from typing import Any
 
@@ -34,7 +35,7 @@ class DotDict(UserDict):
             it is converted to a `DotDict` instance.
 
         Raises:
-            KeyError: If the key does not exist in the dictionary.
+            AttributeError: If the key does not exist in the dictionary.
         """
         # UserDict stores the actual dictionary in self.data
         if key not in self.data:
@@ -55,7 +56,11 @@ class DotDict(UserDict):
             self.data[key] = value
 
     def __delattr__(self, key: str) -> None:
-        """Delete the value associated with a key."""
+        """Delete the value associated with a key.
+
+        Raises:
+            AttributeError: If the key does not exist in the dictionary.
+        """
         try:
             del self.data[key]
         except KeyError as e:

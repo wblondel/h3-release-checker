@@ -1,4 +1,5 @@
 """Jira Service Class."""
+
 import re
 from functools import lru_cache
 from typing import Any
@@ -18,32 +19,50 @@ class JiraService:
     """Service for interacting with Jira."""
 
     def __init__(
-            self,
-            server_url: str,
-            auth_token: str | None = None,
-            username: str | None = None,
-            password: str | None = None,
-            options: dict[str, Any] | None = None,
-    ):
+        self,
+        server_url: str,
+        auth_token: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        options: dict[str, Any] | None = None,
+    ) -> None:
         """Initialize Jira service."""
         self.client = JiraClient(server_url, auth_token, username, password, options)
 
     def get_issue(self, issue_key: str) -> Issue:
-        """Get issue details by key."""
+        """Get issue details by key.
+
+        Args:
+            issue_key: The issue key.
+
+        Returns:
+            The Jira issue.
+        """
         return self.client.get_issue(issue_key)
 
     def get_releases(
-            self,
-            project_key: str,
-            starts_with: str | None = None,
-            *,
-            include_archived: bool = True,
-            include_released: bool = True,
-            include_unreleased: bool = True,
-            must_have_release_date: bool = True,
-
+        self,
+        project_key: str,
+        starts_with: str | None = None,
+        *,
+        include_archived: bool = True,
+        include_released: bool = True,
+        include_unreleased: bool = True,
+        must_have_release_date: bool = True,
     ) -> list[Version]:
-        """Retrieve a list of filtered project release versions."""
+        """Retrieve a list of filtered project release versions.
+
+        Args:
+            project_key: The project key.
+            starts_with: Optional prefix to filter.
+            include_archived: Whether to include archived versions.
+            include_unreleased: Whether to include unreleased versions.
+            include_released: Whether to include released versions.
+            must_have_release_date: Whether it must have a release date.
+
+        Returns:
+            List of project versions.
+        """
         all_releases = self.client.get_project_versions(project_key)
 
         filtered_results = []
@@ -64,11 +83,19 @@ class JiraService:
         return filtered_results
 
     def get_next_release(
-            self,
-            project_key: str,
-            starts_with: str | None = None,
+        self,
+        project_key: str,
+        starts_with: str | None = None,
     ) -> Version | None:
-        """Retrieve the next release that matches the given criteria."""
+        """Retrieve the next release that matches the given criteria.
+
+        Args:
+            project_key: The project key.
+            starts_with: Optional prefix.
+
+        Returns:
+            The next version or None.
+        """
         releases = self.get_releases(
             project_key=project_key,
             starts_with=starts_with,
@@ -85,13 +112,25 @@ class JiraService:
         return sorted_releases[0]
 
     def get_issues_in_release(
-            self,
-            project_key: str,
-            release: str | Version,
-            *,
-            exclude_internal: bool = False,
+        self,
+        project_key: str,
+        release: str | Version,
+        *,
+        exclude_internal: bool = False,
     ) -> ResultList[Issue]:
-        """Fetch all issues in a given release for a specified project."""
+        """Fetch all issues in a given release for a specified project.
+
+        Args:
+            project_key: The project key.
+            release: The release name or Version object.
+            exclude_internal: Whether to exclude internal issues.
+
+        Returns:
+            List of issues matching the criteria.
+
+        Raises:
+            JiraServiceError: If the release type is invalid.
+        """
         if isinstance(release, str):
             release_name = release
         elif isinstance(release, Version):
@@ -109,28 +148,54 @@ class JiraService:
         return self.client.search_issues(jql=jql_query)
 
     def get_image_data_for_project(
-            self,
-            project_key: str,
+        self,
+        project_key: str,
     ) -> bytes | None:
-        """Retrieve the image data for a specific project."""
+        """Retrieve the image data for a specific project.
+
+        Args:
+            project_key: The project key.
+
+        Returns:
+            Avatar data as bytes, or None.
+        """
         return self.client.get_project_avatar(project_key)
 
 
 @lru_cache
 def get_jira_service(
-        server_url: str,
-        auth_token: str | None = None,
-        username: str | None = None,
-        password: str | None = None,
-        options: dict[str, Any] | None = None,
+    server_url: str,
+    auth_token: str | None = None,
+    username: str | None = None,
+    password: str | None = None,
+    options: dict[str, Any] | None = None,
 ) -> JiraService:
-    """Get or create a cached Jira service instance."""
+    """Get or create a cached Jira service instance.
+
+    Args:
+        server_url: Jira server URL.
+        username: Basic auth username.
+        password: API key / basic auth password.
+        auth_token: Personal access token.
+        options: Additional options.
+
+    Returns:
+        A JiraService instance.
+    """
     if getattr(config.services, "demo_mode", False):
         return MockJiraService()
     return JiraService(server_url, auth_token, username, password, options)
 
 
 def _matches_format(s: str, prefix: str) -> bool:
-    """Determine if a string starts with the prefix string and follows a specific pattern."""
+    """Determine if a string starts with the prefix string and follows a specific pattern.
+
+    Args:
+        s: The string to test.
+        prefix: The prefix to start with.
+
+    Returns:
+        True if the format matches, False otherwise.
+    """
     pattern = rf"^{prefix}-\d{{4}}\.(\d|[1-9]\d)$"
     return bool(re.match(pattern, s))

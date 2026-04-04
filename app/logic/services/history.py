@@ -1,5 +1,8 @@
+"""History service for execution tracking."""
+
 import datetime
 import json
+import operator
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -10,6 +13,8 @@ from app.logic.config import config
 
 @dataclass
 class ExecutionRecord:
+    """Record of a task execution."""
+
     id: str
     timestamp: str
     project_key: str
@@ -20,7 +25,14 @@ class ExecutionRecord:
 
 
 class HistoryService:
-    def __init__(self, storage_dir: Path | None = None):
+    """Service to handle saving and retrieving execution histories."""
+
+    def __init__(self, storage_dir: Path | None = None) -> None:
+        """Initialize history service.
+
+        Args:
+            storage_dir: Optional override for the storage directory.
+        """
         self.storage_dir = storage_dir or (config.filesystem.path / "history")
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -33,7 +45,19 @@ class HistoryService:
         logs: list[str],
         execution_id: str | None = None,
     ) -> str:
-        """Save an execution record and return its ID."""
+        """Save an execution record and return its ID.
+
+        Args:
+            project_key: The project key.
+            release_name: The release name.
+            status: Execution status.
+            report_summary: JSON summary.
+            logs: Execution logs list.
+            execution_id: Optional ID.
+
+        Returns:
+            The execution ID.
+        """
         execution_id = execution_id or str(uuid.uuid4())
         timestamp = datetime.datetime.now().isoformat()
 
@@ -48,17 +72,21 @@ class HistoryService:
         )
 
         file_path = self.storage_dir / f"{execution_id}.json"
-        with Path(file_path).open("w") as f:
+        with Path(file_path).open("w", encoding="utf-8") as f:
             json.dump(asdict(record), f, indent=2)
 
         return execution_id
 
     def list_executions(self) -> list[dict[str, Any]]:
-        """List all executions, sorted by timestamp descending."""
+        """List all executions, sorted by timestamp descending.
+
+        Returns:
+            List of executions.
+        """
         executions = []
         for file_path in self.storage_dir.glob("*.json"):
             try:
-                with Path(file_path).open() as f:
+                with Path(file_path).open(encoding="utf-8") as f:
                     data = json.load(f)
                     # We only need metadata for the list view
                     executions.append({
@@ -71,16 +99,23 @@ class HistoryService:
             except (json.JSONDecodeError, KeyError):
                 continue
 
-        return sorted(executions, key=lambda x: x["timestamp"], reverse=True)
+        return sorted(executions, key=operator.itemgetter("timestamp"), reverse=True)
 
     def get_execution(self, execution_id: str) -> dict[str, Any] | None:
-        """Get full details of a specific execution."""
+        """Get full details of a specific execution.
+
+        Args:
+            execution_id: The ID to fetch.
+
+        Returns:
+            The execution details or None if not found.
+        """
         file_path = self.storage_dir / f"{execution_id}.json"
         if not file_path.exists():
             return None
 
         try:
-            with Path(file_path).open() as f:
+            with Path(file_path).open(encoding="utf-8") as f:
                 return json.load(f)
         except json.JSONDecodeError:
             return None

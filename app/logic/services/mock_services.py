@@ -1,4 +1,5 @@
 """Mock Services for Demo Mode."""
+
 import time
 from typing import Any
 
@@ -8,14 +9,16 @@ from jira.resources import Version
 
 class MockObj:
     """Generic object for mocking Jira responses that use dot notation."""
-    def __init__(self, **kwargs):
+
+    def __init__(self, **kwargs) -> None:
         for k, v in kwargs.items():
             setattr(self, k, v)
 
 
 class MockUser:
     """Mock Jira User used in assignees/reporters for Demo Mode."""
-    def __init__(self, display_name: str, email_address: str):
+
+    def __init__(self, display_name: str, email_address: str) -> None:
         self.displayName = display_name
         self.emailAddress = email_address
         self.key = email_address.split("@", maxsplit=1)[0] if email_address else None
@@ -30,25 +33,27 @@ class MockUser:
 class MockLdapService:
     """Mock LDAP service for mapping standard emails without network hit."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **kwargs) -> None:
         pass
 
     def get_users_by_email(self, email_to_search: str) -> list[dict[str, Any]]:
         if "@" in email_to_search:
             username = email_to_search.split("@", maxsplit=1)[0]
             # Fake a successful LDAP response yielding a pseudo UPN
-            return [{
-                "userPrincipalName": f"{username}@demo.local",
-                "mail": email_to_search,
-                "proxyAddresses": [],
-            }]
+            return [
+                {
+                    "userPrincipalName": f"{username}@demo.local",
+                    "mail": email_to_search,
+                    "proxyAddresses": [],
+                },
+            ]
         return []
 
 
 class MockLuccaCalendar:
     """Mock Lucca Calendar to bypass API calls."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **kwargs) -> None:
         pass
 
     def __enter__(self):
@@ -65,7 +70,7 @@ class MockLuccaCalendar:
 class MockJiraService:
     """Mock Jira Service providing dummy Version and Issues."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, **kwargs) -> None:
         # To avoid actual jira imports for the constructor, we use late imports if needed.
         pass
 
@@ -81,7 +86,7 @@ class MockJiraService:
 
     def get_issues_in_release(self, project_key: str, release, *, exclude_internal: bool = False):
         class MockUser:
-            def __init__(self, display_name: str, email_address: str):
+            def __init__(self, display_name: str, email_address: str) -> None:
                 self.displayName = display_name
                 self.emailAddress = email_address
                 self.key = email_address.split("@", maxsplit=1)[0] if email_address else None
@@ -119,20 +124,36 @@ class MockJiraService:
         # We return a mix of Done and In Progress (unready) to show warnings
         return [
             create_mock_issue(
-                "ET-1001", "Update database auth", "Done", "done",
-                "John Doe", "jdoe@hsoftware.com",
+                "ET-1001",
+                "Update database auth",
+                "Done",
+                "done",
+                "John Doe",
+                "jdoe@hsoftware.com",
             ),
             create_mock_issue(
-                "ET-1002", "Fix UI Bug", "In Progress", "indeterminate",
-                "Jane Smith", "jsmith@hsoftware.com",
+                "ET-1002",
+                "Fix UI Bug",
+                "In Progress",
+                "indeterminate",
+                "Jane Smith",
+                "jsmith@hsoftware.com",
             ),
             create_mock_issue(
-                "ET-1003", "Security Patch", "Done", "done",
-                "John Doe", "jdoe@hsoftware.com",
+                "ET-1003",
+                "Security Patch",
+                "Done",
+                "done",
+                "John Doe",
+                "jdoe@hsoftware.com",
             ),
             create_mock_issue(
-                "ET-1004", "Refactor Backend", "Done", "done",
-                "Jane Smith", "jsmith@hsoftware.com",
+                "ET-1004",
+                "Refactor Backend",
+                "Done",
+                "done",
+                "Jane Smith",
+                "jsmith@hsoftware.com",
             ),
         ]
 
@@ -166,36 +187,40 @@ class MockPsrvService:
     def from_config(cls):
         return cls()
 
-    def start(self):
+    def start(self) -> None:
         time.sleep(0.5)
 
-    def wait_for_health(self, logger=None, *args, **kwargs):
+    def wait_for_health(self, logger=None, *args, **kwargs) -> bool:
         time.sleep(0.5)
         return True
 
-    def is_healthy(self):
+    def is_healthy(self) -> bool:
         return True
 
     @classmethod
-    def stop(cls, instance=None):
+    def stop(cls, instance=None) -> None:
         pass
 
     def login(self):
         class MockSession:
-            def __enter__(self): return self
-            def __exit__(self, *args): pass
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
         return MockSession()
 
-    def reset_repo(self, session):
+    def reset_repo(self, session) -> None:
         time.sleep(0.4)
 
-    def pull_repo(self, session):
+    def pull_repo(self, session) -> None:
         time.sleep(0.4)
 
-    def push_repo(self, session):
+    def push_repo(self, session) -> None:
         time.sleep(0.4)
 
-    def sync_tickets(self, session, distribution, release_name, tickets):
+    def sync_tickets(self, session, distribution, release_name, tickets) -> None:
         time.sleep(1)
 
     def get_release_info(self, session, distribution, release_name):
@@ -242,9 +267,9 @@ class MockPsrvService:
             },
         ]
 
-    def delete_cr(self, session, cr_url):
+    def delete_cr(self, session, cr_url) -> None:
         time.sleep(0.3)
 
     @property
-    def pid(self):
+    def pid(self) -> int:
         return 99999

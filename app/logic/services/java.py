@@ -1,4 +1,5 @@
 """Java Service Class."""
+
 import contextlib
 import platform
 import shutil
@@ -21,6 +22,7 @@ class JavaService:
     It fetches the latest version of the tools and downloads it
     if the currently installed version is outdated.
     """
+
     azul_metadata_api_base_url = "https://api.azul.com/metadata/v1"
     azul_zulu_package_metadata_endpoint = "/zulu/packages"
 
@@ -40,13 +42,11 @@ class JavaService:
         Args:
             progress_callback: Optional callback for progress (0.0 to 1.0).
 
-        Raises:
-            Exception: If no matching JDK package is found for the system.
-            ValueError: If the extracted contents of the downloaded archive are not as
-                expected (e.g., more than one folder or no folder at all).
-
         Returns:
             Path: The path to the updated JDK installation directory.
+
+        Raises:
+            JDKNotFoundError: If no matching JDK package is found for the system.
         """
         if getattr(config.services, "demo_mode", False):
             if progress_callback:
@@ -78,17 +78,22 @@ class JavaService:
         return target_folder
 
     @classmethod
-    def _install_java(
+    def _install_java(  # noqa: C901
         cls,
         latest_package: dict[str, Any],
         temp_extract_path: Path,
         target_folder: Path,
         progress_callback: Callable[[float], None] | None = None,
     ) -> None:
-        """Download and install the Java package."""
+        """Download and install the Java package.
+
+        Raises:
+            ValueError: If the extracted contents of the downloaded archive are not as
+                expected (e.g., more than one folder or no folder at all).
+        """
         # Split progress: 50% download, 50% extract
 
-        def download_progress(p: float):
+        def download_progress(p: float) -> None:
             if progress_callback:
                 progress_callback(p * 0.5)
 
@@ -99,7 +104,7 @@ class JavaService:
             progress_callback=download_progress,
         )
 
-        def extract_progress(p: float):
+        def extract_progress(p: float) -> None:
             if progress_callback:
                 progress_callback(0.5 + (p * 0.5))
 
@@ -161,7 +166,7 @@ class JavaService:
             OS or architecture is incompatible.
 
         Raises:
-            Exception: Raised if no matching JDK package is found based on the
+            JDKNotFoundError: Raised if no matching JDK package is found based on the
             queried criteria.
         """
         system = platform.system().lower()

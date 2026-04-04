@@ -23,9 +23,9 @@ from .filesystem import filesystem
 from .log import log
 from .services import services
 
-load_dotenv()
+load_dotenv()  # noqa: RUF067
 
-config = DotDict({
+config = DotDict({  # noqa: RUF067
     "cache": cache,
     "filesystem": filesystem,
     "log": log,

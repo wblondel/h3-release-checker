@@ -1,27 +1,34 @@
+"""History tab definition for the web UI."""
+
 from nicegui import ui
 
 from app.logic.services.history import HistoryService
 
 
-def history_tab(execution_id: str | None = None):
+def history_tab(execution_id: str | None = None) -> None:  # noqa: C901, PLR0915
+    """Render the history tab.
+
+    Args:
+        execution_id: Optional ID to auto-load.
+    """
     service = HistoryService()
 
     # Use a mutable dict for state within the closure
     state = {"selected_id": execution_id}
 
     @ui.refreshable
-    def render_content():
+    def render_content() -> None:  # noqa: C901, PLR0914, PLR0915
         with ui.column().classes("w-full max-w-7xl mx-auto items-stretch"):
             if state["selected_id"]:
                 # Detail View
                 execution = service.get_execution(state["selected_id"])
                 if not execution:
                     ui.label("Execution not found.").classes("text-red")
-                    ui.button("Back", on_click=lambda: show_list())
+                    ui.button("Back", on_click=show_list)
                     return
 
                 with ui.row().classes("w-full items-center justify-between"):
-                    ui.button("Back", on_click=lambda: show_list(), icon="arrow_back")
+                    ui.button("Back", on_click=show_list, icon="arrow_back")
 
                     report_name_label = f"Report: {execution['release_name']} ({execution['project_key']})"
                     ui.label(report_name_label).classes("text-xl font-bold")
@@ -65,8 +72,12 @@ def history_tab(execution_id: str | None = None):
                         # Filter out empty rows if needed, OR just show all. Teams shows all usually?
                         # Let's filter to show only actionable like before
                         has_issues = any([
-                            data.get("missing_psrv"), data.get("missing_jira"), data.get("invalid_fix_versions"),
-                            data.get("disabled_change_requests"), data.get("invalid_h3_packages"), data.get("unready"),
+                            data.get("missing_psrv"),
+                            data.get("missing_jira"),
+                            data.get("invalid_fix_versions"),
+                            data.get("disabled_change_requests"),
+                            data.get("invalid_h3_packages"),
+                            data.get("unready"),
                         ])
 
                         if has_issues:
@@ -129,8 +140,9 @@ def history_tab(execution_id: str | None = None):
                         row["missing_psrv_str"] = "Y" if (is_on_jira and not is_on_psrv) else ""
 
                         # Invalid FV
-                        fv_invalid = (t.get("fix_version_status_jira") is False) or \
-                                    (is_on_psrv and t.get("fix_version_status_psrv") is False)
+                        fv_invalid = (t.get("fix_version_status_jira") is False) or (
+                            is_on_psrv and t.get("fix_version_status_psrv") is False
+                        )
                         row["invalid_fv_str"] = "Y" if fv_invalid else ""
 
                         # Disabled CR
@@ -243,18 +255,18 @@ def history_tab(execution_id: str | None = None):
 
                     table.on("view", lambda e: show_detail(e.args["id"]))
 
-    def show_list():
+    def show_list() -> None:
         state["selected_id"] = None
         render_content.refresh()
 
-    def show_detail(id_val):
+    def show_detail(id_val: str) -> None:
         state["selected_id"] = id_val
         render_content.refresh()
 
     # Efficient auto-refresh mechanism
     last_file_count = [len(list(service.storage_dir.glob("*.json")))]
 
-    def check_refresh():
+    def check_refresh() -> None:
         # Only refresh if we're not currently looking at a specific detail view
         if not state["selected_id"]:
             current_count = len(list(service.storage_dir.glob("*.json")))

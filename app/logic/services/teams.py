@@ -1,3 +1,6 @@
+"""Teams messaging service."""
+
+from typing import Any
 from urllib.parse import urljoin
 
 import requests
@@ -10,97 +13,149 @@ from app.logic.utils.logger import ProgressLogger
 
 
 class TeamsService:
-    def __init__(self, ldap_service: LdapService, logger: ProgressLogger):
+    """Service to handle interactions with MS Teams via PowerAutomate."""
+
+    def __init__(self, ldap_service: LdapService, logger: ProgressLogger) -> None:
+        """Initialize the TeamsService.
+
+        Args:
+            ldap_service: Directory service for looking up users.
+            logger: Tool for logging actions.
+        """
         self.ldap_service = ldap_service
         self.logger = logger
 
-    def tickets_list_to_formatted_string(self, ticket_ids: list[str], *, with_link: bool = False) -> str:
+    def tickets_list_to_formatted_string(self, ticket_ids: list[str], *, with_link: bool = False) -> str:  # noqa: PLR6301
+        """Format a list of tickets into a string.
 
-        return ", ".join(
-            [
-                f"[{ticket_id}]({urljoin(config.services.jira.base_url, f'browse/{ticket_id}')})" if with_link
-                else f"{ticket_id}"
-                for ticket_id in ticket_ids
-            ],
-        ) if ticket_ids else ""
+        Returns:
+            The formatted string.
+        """
+        return (
+            ", ".join(
+                [
+                    f"[{ticket_id}]({urljoin(config.services.jira.base_url, f'browse/{ticket_id}')})"
+                    if with_link
+                    else f"{ticket_id}"
+                    for ticket_id in ticket_ids
+                ],
+            )
+            if ticket_ids
+            else ""
+        )
 
-    def create_table_row(self, assignee, assignee_data) -> dict:
-        """Create a table row for the assignee data."""
+    def create_table_row(self, assignee: Any, assignee_data: dict[str, Any]) -> dict[str, Any]:
+        """Create a table row for the assignee data.
+
+        Args:
+            assignee: The assignee object.
+            assignee_data: The data for the assignee.
+
+        Returns:
+            The table row dictionary.
+        """
         return {
             "type": "TableRow",
             "cells": [
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": assignee.displayName, "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": assignee.displayName,
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": self.tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
-
-                        "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": self.tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": self.tickets_list_to_formatted_string(list(set(
-                            assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"],
-
-                        ))),
-                        "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": self.tickets_list_to_formatted_string(
+                                list(
+                                    set(
+                                        assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"],
+                                    ),
+                                ),
+                            ),
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": self.tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
-
-                        "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": self.tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": self.tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
-
-                        "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": self.tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
                 {
                     "type": "TableCell",
-                    "items": [{
-                        "type": "TextBlock",
-                        "text": self.tickets_list_to_formatted_string(assignee_data["unready"]),
-
-                        "wrap": "true",
-                    }],
+                    "items": [
+                        {
+                            "type": "TextBlock",
+                            "text": self.tickets_list_to_formatted_string(assignee_data["unready"]),
+                            "wrap": "true",
+                        },
+                    ],
                     "style": "accent",
                 },
             ],
         }
 
-    def entity_already_exists(self, entities, new_entity):
-        """Check if an entity with the same mentioned ID already exists in the list."""
+    def entity_already_exists(self, entities: list[dict[str, Any]], new_entity: dict[str, Any]) -> bool:  # noqa: PLR6301
+        """Check if an entity with the same mentioned ID already exists in the list.
+
+        Args:
+            entities: Existing entities list.
+            new_entity: New entity to check.
+
+        Returns:
+            True if it exists, False otherwise.
+        """
         return any(
-            entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id")
-            for entity in entities
+            entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id") for entity in entities
         )
 
-    def create_mention_entity(self, display_name: str, upn: str) -> dict:
-        """Create a mention entity for Teams messaging."""
+    def create_mention_entity(self, display_name: str, upn: str) -> dict[str, Any]:  # noqa: PLR6301
+        """Create a mention entity for Teams messaging.
+
+        Args:
+            display_name: The display name.
+            upn: The user principal name.
+
+        Returns:
+            The mention entity dictionary.
+        """
         return {
             "type": "mention",
             "text": f"<at>{display_name}</at>",
@@ -110,10 +165,23 @@ class TeamsService:
             },
         }
 
-    def add_entity_to_tagged_people(self, entity: dict, entities: list, tagged_people_text_block: str) -> str:
-        """Add entity to the tagged people list if it doesn't already exist."""
-        if not self.entity_already_exists(entities, entity):
+    def add_entity_to_tagged_people(
+        self,
+        entity: dict[str, Any],
+        entities: list[dict[str, Any]],
+        tagged_people_text_block: str,
+    ) -> str:
+        """Add entity to the tagged people list if it doesn't already exist.
 
+        Args:
+            entity: The entity to add.
+            entities: The list of entities.
+            tagged_people_text_block: The text block containing tags.
+
+        Returns:
+            The updated tagged people text block.
+        """
+        if not self.entity_already_exists(entities, entity):
             if tagged_people_text_block:
                 tagged_people_text_block += ", "
 
@@ -122,16 +190,31 @@ class TeamsService:
 
         return tagged_people_text_block
 
-    def add_display_name_to_tagged_people(self, display_name: str, tagged_people_text_block: str) -> str:
-        """Add display name to tagged people text block if not already present."""
+    def add_display_name_to_tagged_people(self, display_name: str, tagged_people_text_block: str) -> str:  # noqa: PLR6301
+        """Add display name to tagged people text block if not already present.
+
+        Args:
+            display_name: The display name.
+            tagged_people_text_block: The text block.
+
+        Returns:
+            The updated tagged people text block.
+        """
         if display_name not in tagged_people_text_block:
             if tagged_people_text_block:
                 tagged_people_text_block += ", "
             tagged_people_text_block += display_name
         return tagged_people_text_block
 
-    def get_upn_from_email(self, email_address):
+    def get_upn_from_email(self, email_address: str) -> str | None:
+        """Get the User Principal Name from Active Directory via email.
 
+        Args:
+            email_address: The email to search.
+
+        Returns:
+            The UPN if found, else None.
+        """
         upn = None
 
         search_result = self.ldap_service.get_users_by_email(email_address)
@@ -142,8 +225,22 @@ class TeamsService:
 
         return upn
 
-    def process_ticket_reviewer(self, reviewer, entities: list, tagged_people_text_block: str) -> str:
-        """Process QC assignee or code reviewer for a ticket."""
+    def process_ticket_reviewer(
+        self,
+        reviewer: Any,
+        entities: list[dict[str, Any]],
+        tagged_people_text_block: str,
+    ) -> str:
+        """Process QC assignee or code reviewer for a ticket.
+
+        Args:
+            reviewer: The reviewer object.
+            entities: The current mention entities.
+            tagged_people_text_block: The text block.
+
+        Returns:
+            The updated tagged people text block.
+        """
         if not reviewer:
             return tagged_people_text_block
 
@@ -155,7 +252,8 @@ class TeamsService:
             else:
                 self.logger.log(f"No user was found on the AD for email {reviewer.emailAddress}.")
                 tagged_people_text_block = self.add_display_name_to_tagged_people(
-                    reviewer.displayName, tagged_people_text_block,
+                    reviewer.displayName,
+                    tagged_people_text_block,
                 )
 
         except LDAPException:
@@ -165,7 +263,7 @@ class TeamsService:
 
         return tagged_people_text_block
 
-    def create_message(
+    def create_message(  # noqa: PLR6301
         self,
         card_data: dict,
         tickets_by_assignee_rows: list,
@@ -173,8 +271,20 @@ class TeamsService:
         tagged_people_text_block: str,
         reply_to_message_id: str,
         execution_id: str | None = None,
-    ) -> dict:
-        """Create the Teams message dictionary."""
+    ) -> dict[str, Any]:
+        """Create the Teams message dictionary.
+
+        Args:
+            card_data: Card metadata.
+            tickets_by_assignee_rows: Rows of tickets grouped by assignee.
+            entities: Teams mentioned entities.
+            tagged_people_text_block: Mentions string block.
+            reply_to_message_id: Original message ID if any.
+            execution_id: ID of the execution for the report link.
+
+        Returns:
+            The full JSON dictionary to send to MS Teams.
+        """
         release_name_text = f"{card_data['project']['name']} - {card_data['release']['name']}"
 
         if card_data["release"]["startDateUtc"]:
@@ -259,11 +369,18 @@ class TeamsService:
                                 "title": "Help",
                                 "url": config.services.dashboard.help_url,
                             },
-                        ] + ([{
-                            "type": "Action.OpenUrl",
-                            "title": "View Full Report",
-                            "url": f"{config.services.dashboard.url}/?tab=history&id={execution_id}",
-                        }] if execution_id else []),
+                        ]
+                        + (
+                            [
+                                {
+                                    "type": "Action.OpenUrl",
+                                    "title": "View Full Report",
+                                    "url": f"{config.services.dashboard.url}/?tab=history&id={execution_id}",
+                                },
+                            ]
+                            if execution_id
+                            else []
+                        ),
                         "msteams": {
                             "width": "Full",
                             "entities": entities,
@@ -288,7 +405,8 @@ class TeamsService:
                                 "columns": [
                                     {
                                         "width": 1,
-                                    } for _ in range(6)  # Hardcoded 6 columns based on headers
+                                    }
+                                    for _ in range(6)  # Hardcoded 6 columns based on headers
                                 ],
                                 "rows": tickets_by_assignee_rows,
                             },
@@ -316,7 +434,6 @@ class TeamsService:
                         "version": "1.5",
                     },
                 },
-
             ],
         }
 
@@ -336,9 +453,9 @@ class TeamsService:
 
             r = s.post(
                 url=f"{config.services.teams.workflow.host}/"
-                    f"powerautomate/automations/direct/workflows/"
-                    f"{config.services.teams.workflow.id}/"
-                    f"triggers/manual/paths/invoke",
+                f"powerautomate/automations/direct/workflows/"
+                f"{config.services.teams.workflow.id}/"
+                f"triggers/manual/paths/invoke",
                 json=message,
                 params={
                     "api-version": config.services.teams.workflow.api_version,

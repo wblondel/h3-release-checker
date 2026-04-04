@@ -1,5 +1,7 @@
 """Release Check Tab."""
+
 import asyncio
+from typing import Any
 from urllib.parse import parse_qs, urlparse
 
 from nicegui import ui
@@ -8,14 +10,28 @@ from app.logic.release_checker import ReleaseChecker
 
 
 class NiceGuiLogger:
-    def __init__(self, log_element: ui.log):
+    """A logger that pushes messages to a nicegui log element."""
+
+    def __init__(self, log_element: ui.log) -> None:
+        """Initialize the logger.
+
+        Args:
+            log_element: The UI element to log to.
+        """
         self.log_element = log_element
 
-    def log(self, message: str, nl: bool = True) -> None:
+    def log(self, message: str, nl: bool = True) -> None:  # noqa: ARG002
+        """Log a message.
+
+        Args:
+            message: Text to log.
+            nl: Whether to add a newline (not used but kept for compatibility).
+        """
         self.log_element.push(message)
 
 
-def release_check_tab():
+def release_check_tab() -> None:  # noqa: PLR0915
+    """Render the release check tab."""
     with ui.row().classes("w-full gap-4 justify-center"):
         with ui.card().classes("w-1/3"):
             ui.label("Configuration").classes("text-xl font-bold mb-4")
@@ -24,7 +40,7 @@ def release_check_tab():
             release_prefix = ui.input("Release Prefix", value="H3").classes("w-full")
             release = ui.input("Release (Optional)").classes("w-full")
 
-            def on_reply_id_change(e):
+            def on_reply_id_change(e: Any) -> None:
                 val = e.value
                 if not val:
                     return
@@ -38,7 +54,7 @@ def release_check_tab():
                         if parent_msg_id:
                             reply_to_message_id.value = str(parent_msg_id[0])
                             reply_to_message_id.update()
-                except Exception:
+                except Exception:  # noqa: S110, BLE001
                     pass
 
             reply_to_message_id = ui.input("Reply To Message ID", on_change=on_reply_id_change).classes("w-full")
@@ -60,7 +76,7 @@ def release_check_tab():
             resync_tickets = ui.switch("Resync tickets", value=True)
             push_commit = ui.switch("Push commit", value=True)
 
-            async def run_check():
+            async def run_check() -> None:
                 log_area.clear()
                 logger = NiceGuiLogger(log_area)
 
@@ -86,7 +102,7 @@ def release_check_tab():
                     loop = asyncio.get_running_loop()
                     await loop.run_in_executor(None, checker.check)
                     ui.notify("Release check completed successfully!", type="positive")
-                except Exception as e:
+                except Exception as e:  # noqa: BLE001
                     ui.notify(f"Error: {e}", type="negative")
                     log_area.push(f"[ERROR] {e}")
                 finally:

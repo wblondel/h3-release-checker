@@ -1,9 +1,9 @@
 """Typer CLI application."""
+
 from typing import Annotated
 
 import typer
 from jira import JIRAError
-from rich import print
 from rich.console import Console
 
 from app.logic.config import config
@@ -24,7 +24,16 @@ console = Console()
 
 
 class TyperLogger:
-    def log(self, message: str, nl: bool = True) -> None:
+    """A logger implementation that uses Rich's Console for CLI output."""
+
+    @staticmethod
+    def log(message: str, nl: bool = True) -> None:
+        """Log a message to the console.
+
+        Args:
+            message: The message to log.
+            nl: Whether to append a newline after the message.
+        """
         console.print(message, end="\n" if nl else "")
 
 
@@ -34,22 +43,16 @@ def check(
         str,
         typer.Option("--project-key", "-p", help="Project key"),
     ] = "ET",
-
     release_prefix: Annotated[
         str,
         typer.Option("--release-prefix", "-r", help="Release prefix"),
     ] = "H3",
-
     release: Annotated[
         str | None,
         typer.Option(
-            help=(
-                "Release to check. If none is provided, the latest will "
-                "be determined automatically."
-            ),
+            help=("Release to check. If none is provided, the latest will be determined automatically."),
         ),
     ] = None,
-
     stop_psrv: Annotated[
         bool,
         typer.Option(
@@ -57,7 +60,6 @@ def check(
             help="Stop the PSRV after checks are done.",
         ),
     ] = True,
-
     start_psrv: Annotated[
         bool,
         typer.Option(
@@ -65,7 +67,6 @@ def check(
             help="Start the PSRV before doing the checks.",
         ),
     ] = True,
-
     hard_reset_repo: Annotated[
         bool,
         typer.Option(
@@ -73,7 +74,6 @@ def check(
             help="Hard reset the repo before doing the checks.",
         ),
     ] = True,
-
     update_tools: Annotated[
         bool,
         typer.Option(
@@ -81,7 +81,6 @@ def check(
             help="Update the tools before doing the checks.",
         ),
     ] = True,
-
     resync_tickets: Annotated[
         bool,
         typer.Option(
@@ -89,7 +88,6 @@ def check(
             help="Resync all tickets before doing the checks.",
         ),
     ] = True,
-
     push_commit: Annotated[
         bool,
         typer.Option(
@@ -97,21 +95,23 @@ def check(
             help="Push the 'Refresh tickets' commit after synchronization.",
         ),
     ] = False,
-
     reply_to_message_id: Annotated[
         str,
         typer.Option(help="ID of the Teams Channel Message ID to reply to."),
     ] = "",
-
-    show_done_each_step: Annotated[
+    show_done_each_step: Annotated[  # noqa: ARG001
         bool,
         typer.Option(
             "--show-done-each-step/--no-show-done-each-step",
             help="On each step, write 'Done!' at the end of line when done.",
         ),
     ] = False,
-):
-    """Check release."""
+) -> None:
+    """Check release.
+
+    Raises:
+        typer.Exit: If an error occurs during the release check.
+    """
     logger = TyperLogger()
 
     checker = ReleaseChecker(
@@ -130,18 +130,22 @@ def check(
 
     try:
         report = checker.check()
-        print(report)
+        console.print(report)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @releases_app.command("get-latest")
 def get_latest(
     project_key: Annotated[str, typer.Option("--project-key", "-p", prompt=True, help="JIRA Project key")] = "ET",
     release_prefix: Annotated[str, typer.Option("--release-prefix", "-r", prompt=True, help="Release prefix")] = "H3",
-):
-    """Get the latest release."""
+) -> None:
+    """Get the latest release.
+
+    Raises:
+        typer.Exit: If a Jira error occurs.
+    """
     try:
         jira = get_jira_service(
             server_url=config.services.jira.base_url,
@@ -170,17 +174,21 @@ def get_latest(
 
     except JIRAError as e:
         console.print(f"[bold red]Jira Error:[/bold red] {e.text}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from e
 
 
 @tools_app.command("start")
 def start_tool(
     name: Annotated[str, typer.Argument(help="Tool to start", show_choices=True)] = "psrv",
-):
-    """Start the given tool."""
+) -> None:
+    """Start the given tool.
+
+    Raises:
+        typer.Exit: If the tool fails to start or is unknown.
+    """
     if name == "psrv":
         console.print("Starting the PSRV...")
 
@@ -203,8 +211,12 @@ def start_tool(
 @tools_app.command("stop")
 def stop_tool(
     name: Annotated[str, typer.Argument(help="Tool to stop", show_choices=True)] = "psrv",
-):
-    """Stop the given tool."""
+) -> None:
+    """Stop the given tool.
+
+    Raises:
+        typer.Exit: If the tool is unknown.
+    """
     if name == "psrv":
         console.print("Stopping PSRV... ", end="")
         PsrvService.stop()
@@ -217,7 +229,7 @@ def stop_tool(
 @tools_app.command("update")
 def update_tool(
     names: Annotated[list[str] | None, typer.Argument(help="Tools to update")] = None,
-):
+) -> None:
     """Update the given tools."""
     if not names:
         names = ["java", "psrv"]
@@ -229,7 +241,7 @@ def update_tool(
             console.print(f"Java installed to: {java_folder.resolve()}\n")
         except JDKNotFoundError as e:
             console.print(f"[red]{e}[/red]")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             console.print(f"[red]Error updating Java: {e}[/red]")
 
     if "psrv" in names:
@@ -237,7 +249,7 @@ def update_tool(
         try:
             psrv_path = PsrvService.update_psrv()
             console.print(f"PSRV installed to: {psrv_path.resolve()}\n")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             console.print(f"[red]Error updating PSRV: {e}[/red]")
 
 

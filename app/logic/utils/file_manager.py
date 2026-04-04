@@ -1,4 +1,5 @@
 """File Manager Utilities."""
+
 import shutil
 import stat
 import zipfile
@@ -14,9 +15,9 @@ from app.logic.config import config
 def download_file(
     url: str,
     filename: str,
-    chunk_size=1024,
+    chunk_size: int = 1024,
     *,
-    to_cache=False,
+    to_cache: bool = False,
     progress_callback: Callable[[float], None] | None = None,
 ) -> Path:
     """Download a file from a given URL and saves it to a specified location.
@@ -66,9 +67,16 @@ def download_file(
                         progress_callback(downloaded / total)
         else:
             # Use tqdm for progress
-            with Path(filepath).open("wb") as file, tqdm(
-                desc=filename, total=total, unit="iB", unit_scale=True, unit_divisor=1024,
-            ) as bar:
+            with (
+                Path(filepath).open("wb") as file,
+                tqdm(
+                    desc=filename,
+                    total=total,
+                    unit="iB",
+                    unit_scale=True,
+                    unit_divisor=1024,
+                ) as bar,
+            ):
                 for chunk in response.iter_content(chunk_size=10 * chunk_size):
                     size = file.write(chunk)
                     bar.update(size)
@@ -76,7 +84,7 @@ def download_file(
     return filepath
 
 
-def extract_with_progress(
+def extract_with_progress(  # noqa: C901, PLR0915, PLR0912
     zip_path: Path,
     extract_path: Path,
     progress_callback: Callable[[float], None] | None = None,
@@ -95,7 +103,14 @@ def extract_with_progress(
     extract_path.mkdir(parents=True, exist_ok=True)
 
     def is_symlink(zip_info: zipfile.ZipInfo) -> bool:
-        """Check if a ZipInfo object represents a symlink."""
+        """Check if a ZipInfo object represents a symlink.
+
+        Args:
+            zip_info: Information about the zipped file.
+
+        Returns:
+            True if symlink, False otherwise.
+        """
         return (zip_info.external_attr >> 16) & stat.S_IFLNK == stat.S_IFLNK
 
     def validate_symlink_target(symlink_path: Path, target: str) -> bool:
@@ -115,7 +130,7 @@ def extract_with_progress(
         # Check if the resolved path is still within the extract directory
         return str(target_path).startswith(str(extract_path))
 
-    with zipfile.ZipFile(zip_path, "r") as zip_ref:
+    with zipfile.ZipFile(zip_path, "r") as zip_ref:  # noqa: PLR1702
         # First validate all symlinks
         for file in zip_ref.filelist:
             if is_symlink(file):
@@ -159,10 +174,10 @@ def extract_with_progress(
         else:
             # Use tqdm
             with tqdm(
-                    total=total_size,
-                    unit="B",
-                    unit_scale=True,
-                    desc=f"Extracting {zip_path.name}",
+                total=total_size,
+                unit="B",
+                unit_scale=True,
+                desc=f"Extracting {zip_path.name}",
             ) as pbar:
                 # Extract each file while updating the progress bar
                 for file in zip_ref.filelist:

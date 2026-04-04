@@ -31,6 +31,7 @@ Environment Variables:
     PSRV_PASSWORD: Password to use to connect to PSRV.
     PSRV_OPEN_BROWSER: Whether the PSRV should open the web browser or not.
 """
+
 from os import getenv
 
 services = {

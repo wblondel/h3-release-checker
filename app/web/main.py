@@ -1,4 +1,5 @@
 """NiceGUI Web Application."""
+
 from nicegui import app, ui
 
 from app.web.tabs.history import history_tab
@@ -7,9 +8,11 @@ from app.web.tabs.release_check import release_check_tab
 from app.web.tabs.tools_management import tools_management_tab
 
 
-def run_web():
+def run_web() -> None:
+    """Run the web application server."""
+
     @ui.page("/")
-    def main_page(tab_param: str | None = None, id_param: str | None = None):
+    def main_page(tab_param: str | None = None, id_param: str | None = None) -> None:
         ui.markdown("## Release Check Audit").classes("text-center")
 
         if tab_param == "history":
@@ -27,7 +30,6 @@ def run_web():
         init_tab = app.storage.user.get("active_tab", "Release Check")
 
         with ui.tab_panels(tabs, value=init_tab).classes("w-full"):
-
             with ui.tab_panel("Release Check"):
                 release_check_tab()
 
@@ -40,7 +42,7 @@ def run_web():
             with ui.tab_panel("History"):
                 history_tab(execution_id=id_param if tab_param == "history" else None)
 
-    ui.run(title="Release Check", port=8080, reload=False, storage_secret="secret-key")
+    ui.run(title="Release Check", port=8080, reload=False, storage_secret="secret-key")  # noqa: S106
 
 
 if __name__ in {"__main__", "__mp_main__"}:

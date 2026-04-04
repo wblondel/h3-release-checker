@@ -1,4 +1,5 @@
 """Helper functions related to paths."""
+
 import platform
 from pathlib import Path
 

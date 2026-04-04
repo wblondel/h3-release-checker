@@ -1,9 +1,11 @@
 """Release Checker Logic."""
+
 import base64
 import datetime
 import sys
 import uuid
 from dataclasses import asdict
+from typing import Any
 from urllib.parse import urljoin
 
 from jira import JIRAError
@@ -29,6 +31,8 @@ from app.logic.utils.logger import ConsoleLogger, ProgressLogger
 
 
 class ReleaseChecker:
+    """Core logic for checking the release status."""
+
     def __init__(
         self,
         project_key: str,
@@ -42,7 +46,8 @@ class ReleaseChecker:
         push_commit: bool,
         reply_to_message_id: str,
         logger: ProgressLogger | None = None,
-    ):
+    ) -> None:
+        """Initialize the release checker."""
         self.project_key = project_key
         self.release_prefix = release_prefix
         self.release = release
@@ -75,13 +80,18 @@ class ReleaseChecker:
         # Monkey patch logger to capture logs
         original_log = self.logger.log
 
-        def log_wrapper(message: str, nl: bool = True):
+        def log_wrapper(message: str, nl: bool = True) -> None:
             original_log(message, nl)
             self.execution_logs.append(message)
+
         self.logger.log = log_wrapper
 
-    def check(self):
-        """Check release."""
+    def check(self) -> Any:  # noqa: PLR0914
+        """Check release.
+
+        Returns:
+            The generated pretty table.
+        """
         self._update_tools()
 
         jira = self._get_jira_client()
@@ -138,22 +148,23 @@ class ReleaseChecker:
         self.logger.log("Done!")
 
         # Extract Unready & Invalid
-        unready_tickets = [
-            t.key
-            for t in jira_release_tickets
-            if t.fields.status.statusCategory.key != "done"
-        ]
+        unready_tickets = [t.key for t in jira_release_tickets if t.fields.status.statusCategory.key != "done"]
         tickets_with_invalid_pkgs = [
-            t.ticket_id
-            for t in tickets_summary
-            if t.is_on_psrv is True and t.h3_invalid_packages_psrv
+            t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv
         ]
 
         # Send Teams Notification
         self._send_teams_notification(
-            jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
-            outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-            tickets_summary, tickets_only_in_psrv, jira_release_tickets,
+            jira,
+            next_release,
+            tickets_only_in_jira,
+            psrv_disabled_crs,
+            outdated_packages,
+            tickets_with_invalid_pkgs,
+            unready_tickets,
+            tickets_summary,
+            tickets_only_in_psrv,
+            jira_release_tickets,
             execution_id,
         )
 
@@ -163,9 +174,12 @@ class ReleaseChecker:
         # Re-calculate tickets_by_assignee to persist it
         # (it's calculated inside _send_teams_notification but not returned)
         # We need to call it here to get the data structure for history
-        # TODO(<wblondel>): Refactor this to avoid recalculating
+        # TODO(<wblondel>): Refactor this to avoid recalculating  # noqa: FIX002, TD003
         tickets_by_assignee = self.report_generator.analyze_tickets_by_assignee(
-            tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets,
+            tickets_summary,
+            tickets_only_in_jira,
+            tickets_only_in_psrv,
+            unready_tickets,
         )
 
         # Serialize tickets_by_assignee keys (Jira Users) for JSON
@@ -191,11 +205,15 @@ class ReleaseChecker:
                             "displayName": t.assignee.displayName,
                             "emailAddress": getattr(t.assignee, "emailAddress", ""),
                             "key": getattr(t.assignee, "key", ""),
-                        } if t.assignee else None,
+                        }
+                        if t.assignee
+                        else None,
                         "status": {
                             "name": t.status.name,
                             "statusCategory": {"key": t.status.statusCategory.key},
-                        } if t.status else None,
+                        }
+                        if t.status
+                        else None,
                     }
                     for t in tickets_summary
                 ],
@@ -208,7 +226,7 @@ class ReleaseChecker:
 
         return table
 
-    def _update_tools(self):
+    def _update_tools(self) -> None:
         """Update the tools."""
         if config.services.demo_mode:
             self.logger.log("Demo mode enabled: skipping internal tools downloads.")
@@ -219,8 +237,12 @@ class ReleaseChecker:
                 PsrvService.update_psrv()
             JavaService.update_java()
 
-    def _get_jira_client(self):
-        """Initialize the Jira service."""
+    def _get_jira_client(self) -> Any:  # noqa: PLR6301
+        """Initialize the Jira service.
+
+        Returns:
+            The Jira client instance.
+        """
         if config.services.demo_mode:
             return MockJiraService()
 
@@ -230,8 +252,15 @@ class ReleaseChecker:
             password=config.services.jira.api_key,
         )
 
-    def _get_jira_context(self, jira):
-        """Get release information and tickets from Jira."""
+    def _get_jira_context(self, jira: Any) -> tuple[Any, list[Any], list[str]]:
+        """Get release information and tickets from Jira.
+
+        Returns:
+            Tuple containing the next release object, list of issues, and list of issue IDs.
+
+        Raises:
+            RuntimeError: If release is not found.
+        """
         self.logger.log(f"Jira project: {self.project_key}")
         self.logger.log("Getting release info from Jira... ", nl=False)
 
@@ -242,7 +271,8 @@ class ReleaseChecker:
                     starts_with=self.release_prefix,
                 )
             except JIRAError as e:
-                raise Exception(f"Jira Error: {e.text}") from e
+                msg = f"Jira Error: {e.text}"
+                raise RuntimeError(msg) from e
         else:
             next_release = jira.client.get_project_version_by_name(
                 project=self.project_key,
@@ -251,7 +281,7 @@ class ReleaseChecker:
 
             if next_release is None:
                 msg = f"Release {self.release} not found."
-                raise Exception(msg)
+                raise RuntimeError(msg)
 
         t_red = "\033[0;31;40m"
         t_green = "\033[0;32;40m"
@@ -273,8 +303,15 @@ class ReleaseChecker:
 
         return next_release, tickets, [t.key for t in tickets]
 
-    def _start_psrv_service(self, psrv_config):
-        """Start the PSRV service if requested."""
+    def _start_psrv_service(self, psrv_config: Any) -> Any:  # noqa: ARG002
+        """Start the PSRV service if requested.
+
+        Returns:
+            The PSRV service instance if started, None otherwise.
+
+        Raises:
+            RuntimeError: If PSRV service fails to start.
+        """
         if not self.start_psrv:
             return None
 
@@ -289,13 +326,18 @@ class ReleaseChecker:
             self.logger.log(" Done!")
         else:
             self.logger.log(" Failed!")
-            raise Exception("PSRV failed to start.")
+            msg = "PSRV failed to start."
+            raise RuntimeError(msg)
 
         return psrv
 
-    def _interact_with_psrv(self, psrv_config, next_release):
-        """Perform all interactions with the PSRV API."""
-        next_release_name_no_prefix = next_release.name[len(self.release_prefix) + 1:]
+    def _interact_with_psrv(self, psrv_config: Any, next_release: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:  # noqa: ARG002
+        """Perform all interactions with the PSRV API.
+
+        Returns:
+            Tuple of PSRV release info and list of outdated packages.
+        """
+        next_release_name_no_prefix = next_release.name[len(self.release_prefix) + 1 :]
 
         # Try to use mock if demo mode
         psrv = MockPsrvService.from_config() if config.services.demo_mode else PsrvService.from_config()
@@ -351,12 +393,20 @@ class ReleaseChecker:
 
             return psrv_release_info, outdated_packages
 
-    def _send_teams_notification(
-        self, jira, next_release, tickets_only_in_jira, psrv_disabled_crs,
-        outdated_packages, tickets_with_invalid_pkgs, unready_tickets,
-        tickets_summary, tickets_only_in_psrv, jira_release_tickets,
+    def _send_teams_notification(  # noqa: PLR0914, PLR0915
+        self,
+        jira: Any,
+        next_release: Any,
+        tickets_only_in_jira: list[str],
+        psrv_disabled_crs: list[dict[str, Any]],
+        outdated_packages: list[dict[str, Any]],
+        tickets_with_invalid_pkgs: list[str],
+        unready_tickets: list[str],
+        tickets_summary: list[Any],
+        tickets_only_in_psrv: list[str],
+        jira_release_tickets: list[Any],
         execution_id: str,
-    ):
+    ) -> None:
         """Prepare and send the Teams notification."""
         self.logger.log("Preparing the message to send on the Teams channel... ", nl=False)
 
@@ -365,21 +415,14 @@ class ReleaseChecker:
         data_uri = f"data:image/png;base64,{base64_data}"
 
         outdated_packages_f = [
-            f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})"
-            for p in outdated_packages
+            f"{p['packageId']} {p['version']} (latest: {p['latestVersion']})" for p in outdated_packages
         ]
 
         # Determine invalid fix versions for stats
-        invalid_fix_versions_jira = [
-            t.ticket_id
-            for t in tickets_summary
-            if t.fix_version_status_jira is False
-        ]
+        invalid_fix_versions_jira = [t.ticket_id for t in tickets_summary if t.fix_version_status_jira is False]
 
         invalid_fix_versions_psrv = [
-            t.ticket_id
-            for t in tickets_summary
-            if t.fix_version_status_psrv is False and t.is_on_psrv is True
+            t.ticket_id for t in tickets_summary if t.fix_version_status_psrv is False and t.is_on_psrv is True
         ]
 
         # @see https://hsoftware.atlassian.net/browse/ET-39439
@@ -431,7 +474,10 @@ class ReleaseChecker:
         }
 
         tickets_by_assignee = self.report_generator.analyze_tickets_by_assignee(
-            tickets_summary, tickets_only_in_jira, tickets_only_in_psrv, unready_tickets,
+            tickets_summary,
+            tickets_only_in_jira,
+            tickets_only_in_psrv,
+            unready_tickets,
         )
 
         tickets_by_assignee_headers = [
@@ -443,34 +489,37 @@ class ReleaseChecker:
             "Unready",
         ]
 
-        tickets_by_assignee_rows = [{
-            "type": "TableRow",
-            "cells": [
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": t,
-                            "wrap": 1,
-                        },
-                    ],
-                    "style": "accent",
-                } for t in tickets_by_assignee_headers
-            ],
-        }]
+        tickets_by_assignee_rows = [
+            {
+                "type": "TableRow",
+                "cells": [
+                    {
+                        "type": "TableCell",
+                        "items": [
+                            {
+                                "type": "TextBlock",
+                                "text": t,
+                                "wrap": 1,
+                            },
+                        ],
+                        "style": "accent",
+                    }
+                    for t in tickets_by_assignee_headers
+                ],
+            }
+        ]
         entities = []
         tagged_people_text_block = ""
 
         # Get Lucca users
-        LuccaClass = MockLuccaCalendar if config.services.demo_mode else LuccaCalendar
+        lucca_class = MockLuccaCalendar if config.services.demo_mode else LuccaCalendar
 
-        with LuccaClass(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
+        with lucca_class(host=config.services.lucca.host, token=config.services.lucca.api_key) as calendar:
             today_date = datetime.datetime.now(tz=datetime.UTC).date()
             absences = calendar.retrieve_between(today_date, today_date)
 
         # Iterate over assignees (this logic is moved from check(), but could be further extracted)
-        for assignee, assignee_data in tickets_by_assignee.items():
+        for assignee, assignee_data in tickets_by_assignee.items():  # noqa: PLR1702
             if assignee is None or all(not assignee_data[key] for key in assignee_data):
                 continue
 
@@ -503,19 +552,26 @@ class ReleaseChecker:
                                 code_reviewer_user = getattr(t.fields, JiraCustomField.CODE_REVIEWER, None)
 
                                 tagged_people_text_block = self.teams_service.process_ticket_reviewer(
-                                    qc_assignee_user, entities, tagged_people_text_block,
+                                    qc_assignee_user,
+                                    entities,
+                                    tagged_people_text_block,
                                 )
                                 tagged_people_text_block = self.teams_service.process_ticket_reviewer(
-                                    code_reviewer_user, entities, tagged_people_text_block,
+                                    code_reviewer_user,
+                                    entities,
+                                    tagged_people_text_block,
                                 )
                 else:
                     entity = self.teams_service.create_mention_entity(assignee.displayName, assignee_upn)
                     tagged_people_text_block = self.teams_service.add_entity_to_tagged_people(
-                        entity, entities, tagged_people_text_block,
+                        entity,
+                        entities,
+                        tagged_people_text_block,
                     )
             else:
                 tagged_people_text_block = self.teams_service.add_display_name_to_tagged_people(
-                    assignee.displayName, tagged_people_text_block,
+                    assignee.displayName,
+                    tagged_people_text_block,
                 )
 
             row = self.teams_service.create_table_row(assignee, assignee_data)
