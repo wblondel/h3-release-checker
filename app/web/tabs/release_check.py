@@ -1,6 +1,7 @@
 """Release Check Tab."""
 
 import asyncio
+import traceback
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -77,36 +78,37 @@ def release_check_tab() -> None:  # noqa: PLR0915
             push_commit = ui.switch("Push commit", value=True)
 
             async def run_check() -> None:
-                log_area.clear()
-                ui_logger = NiceGuiLogger(log_area)
-
-                checker = ReleaseChecker(
-                    checker_config=ReleaseCheckerConfig(
-                        project_key=project_key.value,
-                        release_prefix=release_prefix.value,
-                        release=release.value,
-                        stop_psrv=stop_psrv,
-                        start_psrv=start_psrv,
-                        hard_reset_repo=hard_reset_repo.value,
-                        update_tools=update_tools.value,
-                        resync_tickets=resync_tickets.value,
-                        push_commit=push_commit.value,
-                        reply_to_message_id=reply_to_message_id.value or "",
-                        logger=ui_logger,
-                    )
-                )
-
-                ui.notify("Starting release check...")
-                spinner.visible = True
-                btn.disable()
-
                 try:
+                    log_area.clear()
+                    ui_logger = NiceGuiLogger(log_area)
+
+                    checker = ReleaseChecker(
+                        checker_config=ReleaseCheckerConfig(
+                            project_key=project_key.value,
+                            release_prefix=release_prefix.value,
+                            release=release.value,
+                            stop_psrv=stop_psrv,
+                            start_psrv=start_psrv,
+                            hard_reset_repo=hard_reset_repo.value,
+                            update_tools=update_tools.value,
+                            resync_tickets=resync_tickets.value,
+                            push_commit=push_commit.value,
+                            reply_to_message_id=reply_to_message_id.value or "",
+                            logger=ui_logger,
+                        )
+                    )
+
+                    ui.notify("Starting release check...")
+                    spinner.visible = True
+                    btn.disable()
+
                     loop = asyncio.get_running_loop()
                     await loop.run_in_executor(None, checker.check)
                     ui.notify("Release check completed successfully!", type="positive")
                 except Exception as e:  # noqa: BLE001
+                    tb_str = traceback.format_exc()
                     ui.notify(f"Error: {e}", type="negative")
-                    log_area.push(f"[ERROR] {e}")
+                    log_area.push(f"[ERROR] {e}\n{tb_str}")
                 finally:
                     spinner.visible = False
                     btn.enable()
