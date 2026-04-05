@@ -21,6 +21,7 @@ class JiraClient:
         auth_token: str | None = None,
         username: str | None = None,
         password: str | None = None,
+        *,
         options: dict[str, Any] | None = None,  # noqa: ARG002
         timeout: int = 10,
         max_retries: int = 2,
@@ -92,7 +93,7 @@ class JiraClient:
             msg = f"Error fetching issue: {e!s}"
             raise JiraServiceError(msg) from e
 
-    def search_issues(self, jql: str, max_results: int | bool = False) -> ResultList[Issue]:
+    def search_issues(self, jql: str, *, max_results: int | bool = False) -> ResultList[Issue]:
         """Search issues using JQL.
 
         Args:

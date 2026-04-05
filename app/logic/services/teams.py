@@ -1,5 +1,6 @@
 """Teams messaging service."""
 
+from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urljoin
 
@@ -10,6 +11,18 @@ from requests.adapters import HTTPAdapter, Retry
 from app.logic.config import config
 from app.logic.services.ldap import LdapService
 from app.logic.utils.logger import ProgressLogger
+
+
+@dataclass
+class TeamsMessageContext:
+    """Context parameters for creating a Teams message."""
+
+    card_data: dict
+    tickets_by_assignee_rows: list
+    entities: list
+    tagged_people_text_block: str
+    reply_to_message_id: str
+    execution_id: str | None = None
 
 
 class TeamsService:
@@ -265,30 +278,20 @@ class TeamsService:
 
     def create_message(  # noqa: PLR6301
         self,
-        card_data: dict,
-        tickets_by_assignee_rows: list,
-        entities: list,
-        tagged_people_text_block: str,
-        reply_to_message_id: str,
-        execution_id: str | None = None,
+        context: TeamsMessageContext,
     ) -> dict[str, Any]:
         """Create the Teams message dictionary.
 
         Args:
-            card_data: Card metadata.
-            tickets_by_assignee_rows: Rows of tickets grouped by assignee.
-            entities: Teams mentioned entities.
-            tagged_people_text_block: Mentions string block.
-            reply_to_message_id: Original message ID if any.
-            execution_id: ID of the execution for the report link.
+            context: Message generation context.
 
         Returns:
             The full JSON dictionary to send to MS Teams.
         """
-        release_name_text = f"{card_data['project']['name']} - {card_data['release']['name']}"
+        release_name_text = f"{context.card_data['project']['name']} - {context.card_data['release']['name']}"
 
-        if card_data["release"]["startDateUtc"]:
-            start_date_text = f"Created {card_data['release']['startDateUtc']:%Y/%m/%d}"
+        if context.card_data["release"]["startDateUtc"]:
+            start_date_text = f"Created {context.card_data['release']['startDateUtc']:%Y/%m/%d}"
         else:
             start_date_text = "No start date"
 
@@ -310,7 +313,7 @@ class TeamsService:
                                             {
                                                 "type": "Image",
                                                 "style": "Person",
-                                                "url": f"{card_data['project']['avatar']}",
+                                                "url": f"{context.card_data['project']['avatar']}",
                                                 "altText": release_name_text,
                                                 "size": "Small",
                                             },
@@ -340,16 +343,16 @@ class TeamsService:
                             },
                             {
                                 "type": "TextBlock",
-                                "text": f"{card_data['description']}",
+                                "text": f"{context.card_data['description']}",
                                 "wrap": "true",
                             },
                             {
                                 "type": "FactSet",
-                                "facts": card_data["properties"],
+                                "facts": context.card_data["properties"],
                             },
                             {
                                 "type": "TextBlock",
-                                "text": tagged_people_text_block,
+                                "text": context.tagged_people_text_block,
                                 "wrap": "true",
                             },
                         ],
@@ -357,7 +360,7 @@ class TeamsService:
                             {
                                 "type": "Action.OpenUrl",
                                 "title": "View Jira release",
-                                "url": card_data["release"]["url"],
+                                "url": context.card_data["release"]["url"],
                             },
                             {
                                 "type": "Action.OpenUrl",
@@ -375,15 +378,15 @@ class TeamsService:
                                 {
                                     "type": "Action.OpenUrl",
                                     "title": "View Full Report",
-                                    "url": f"{config.services.dashboard.url}/?tab=history&id={execution_id}",
+                                    "url": f"{config.services.dashboard.url}/?tab=history&id={context.execution_id}",
                                 },
                             ]
-                            if execution_id
+                            if context.execution_id
                             else []
                         ),
                         "msteams": {
                             "width": "Full",
-                            "entities": entities,
+                            "entities": context.entities,
                         },
                         "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
                         "version": "1.5",
@@ -408,7 +411,7 @@ class TeamsService:
                                     }
                                     for _ in range(6)  # Hardcoded 6 columns based on headers
                                 ],
-                                "rows": tickets_by_assignee_rows,
+                                "rows": context.tickets_by_assignee_rows,
                             },
                         ],
                         "msteams": {
@@ -426,7 +429,7 @@ class TeamsService:
                         "body": [
                             {
                                 "type": "TextBlock",
-                                "text": f"{reply_to_message_id}",
+                                "text": f"{context.reply_to_message_id}",
                                 "wrap": "true",
                             },
                         ],

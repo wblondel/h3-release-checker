@@ -9,6 +9,19 @@ from app.logic.enums.jira_custom_field import JiraCustomField
 
 
 @dataclass
+class ReportContext:
+    """Context parameters for generating the release report."""
+
+    jira_release_tickets: list[Any]
+    tickets_from_psrv_release: list[str]
+    jira_release_tickets_ids: list[str]
+    psrv_release_info: dict[str, Any]
+    psrv_disabled_crs: list[dict[str, Any]]
+    known_packages: list[str]
+    next_release_name: str
+
+
+@dataclass
 class TicketSummary:
     """Summary of a ticket for the release report."""
 
@@ -67,24 +80,12 @@ class ReleaseReportGenerator:
 
     def generate_tickets_summary(
         self,
-        jira_release_tickets: list[Any],
-        tickets_from_psrv_release: list[str],
-        jira_release_tickets_ids: list[str],
-        psrv_release_info: dict[str, Any],
-        psrv_disabled_crs: list[dict[str, Any]],
-        known_packages: list[str],
-        next_release_name: str,
+        context: ReportContext,
     ) -> tuple[PrettyTable, list[TicketSummary]]:
         """Generate summary report table and list of TicketSummary.
 
         Args:
-            jira_release_tickets: Jira ticket issues.
-            tickets_from_psrv_release: IDs from PSRV release.
-            jira_release_tickets_ids: IDs from Jira release.
-            psrv_release_info: Info dict from PSRV.
-            psrv_disabled_crs: Disabled CRs from PSRV.
-            known_packages: Known H3 packages.
-            next_release_name: Expected next release name.
+            context: The report generation context.
 
         Returns:
             A tuple of (PrettyTable, list of TicketSummary objects).
@@ -117,22 +118,22 @@ class ReleaseReportGenerator:
 
         tickets_summary: list[TicketSummary] = []
 
-        for issue in jira_release_tickets:
-            is_in_psrv = issue.key in tickets_from_psrv_release
-            is_in_jira = issue.key in jira_release_tickets_ids
+        for issue in context.jira_release_tickets:
+            is_in_psrv = issue.key in context.tickets_from_psrv_release
+            is_in_jira = issue.key in context.jira_release_tickets_ids
             is_in_both = is_in_psrv and is_in_jira
 
             has_disabled_cr = any(
-                issue.key == tId for disabled_cr in psrv_disabled_crs for tId in disabled_cr["ticketIds"]
+                issue.key == tId for disabled_cr in context.psrv_disabled_crs for tId in disabled_cr["ticketIds"]
             )
 
             fix_version_psrv = next(
-                (item["fixVersion"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                (item["fixVersion"] for item in context.psrv_release_info["tickets"] if item["id"] == issue.key),
                 None,
             )
 
             h3_packages_psrv = next(
-                (item["packages"] for item in psrv_release_info["tickets"] if item["id"] == issue.key),
+                (item["packages"] for item in context.psrv_release_info["tickets"] if item["id"] == issue.key),
                 None,
             )
 
@@ -141,7 +142,7 @@ class ReleaseReportGenerator:
                     h3_packages_status_psrv = False
                     h3_invalid_packages_psrv = None
                 else:
-                    h3_invalid_packages_psrv = self._get_invalid_packages(h3_packages_psrv, known_packages)
+                    h3_invalid_packages_psrv = self._get_invalid_packages(h3_packages_psrv, context.known_packages)
                     h3_packages_status_psrv = not h3_invalid_packages_psrv
             else:
                 h3_packages_status_psrv = None
@@ -149,14 +150,17 @@ class ReleaseReportGenerator:
 
             h3_packages_status_jira = bool(
                 getattr(issue.fields, JiraCustomField.H3_PACKAGES, None),
-            ) and not self._get_invalid_packages(getattr(issue.fields, JiraCustomField.H3_PACKAGES), known_packages)
+            ) and not self._get_invalid_packages(
+                getattr(issue.fields, JiraCustomField.H3_PACKAGES),
+                context.known_packages,
+            )
 
             fix_version_status_jira = len(issue.fields.fixVersions) == 1 and (
-                issue.fields.fixVersions[0].name == next_release_name
+                issue.fields.fixVersions[0].name == context.next_release_name
             )
 
             fix_version_status_psrv = (
-                (len(fix_version_psrv) == 1 and fix_version_psrv[0] == next_release_name)
+                (len(fix_version_psrv) == 1 and fix_version_psrv[0] == context.next_release_name)
                 if isinstance(fix_version_psrv, list)
                 else None
             )

@@ -41,6 +41,7 @@ class HistoryService:
         project_key: str,
         release_name: str,
         status: str,
+        *,
         report_summary: dict[str, Any],
         logs: list[str],
         execution_id: str | None = None,

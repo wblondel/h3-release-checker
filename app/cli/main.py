@@ -8,7 +8,7 @@ from rich.console import Console
 
 from app.logic.config import config
 from app.logic.exceptions import JDKNotFoundError
-from app.logic.release_checker import ReleaseChecker
+from app.logic.release_checker import ReleaseChecker, ReleaseCheckerConfig
 from app.logic.services.java import JavaService
 from app.logic.services.jira import get_jira_service
 from app.logic.services.psrv import PsrvService
@@ -115,17 +115,19 @@ def check(
     logger = TyperLogger()
 
     checker = ReleaseChecker(
-        project_key=project_key,
-        release_prefix=release_prefix,
-        release=release,
-        stop_psrv=stop_psrv,
-        start_psrv=start_psrv,
-        hard_reset_repo=hard_reset_repo,
-        update_tools=update_tools,
-        resync_tickets=resync_tickets,
-        push_commit=push_commit,
-        reply_to_message_id=reply_to_message_id,
-        logger=logger,
+        checker_config=ReleaseCheckerConfig(
+            project_key=project_key,
+            release_prefix=release_prefix,
+            release=release,
+            stop_psrv=stop_psrv,
+            start_psrv=start_psrv,
+            hard_reset_repo=hard_reset_repo,
+            update_tools=update_tools,
+            resync_tickets=resync_tickets,
+            push_commit=push_commit,
+            reply_to_message_id=reply_to_message_id,
+            logger=logger,
+        )
     )
 
     try:

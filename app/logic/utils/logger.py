@@ -6,7 +6,7 @@ from typing import Protocol
 class ProgressLogger(Protocol):
     """Protocol defining the interface for loggers."""
 
-    def log(self, message: str, nl: bool = True) -> None:
+    def log(self, message: str, *, nl: bool = True) -> None:
         """Log a message.
 
         Args:
@@ -19,7 +19,7 @@ class ProgressLogger(Protocol):
 class ConsoleLogger:
     """A simple console logger that prints to standard output."""
 
-    def log(self, message: str, nl: bool = True) -> None:
+    def log(self, message: str, *, nl: bool = True) -> None:
         """Log a message to standard output.
 
         Args:

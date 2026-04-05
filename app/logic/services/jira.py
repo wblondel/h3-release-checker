@@ -21,13 +21,14 @@ class JiraService:
     def __init__(
         self,
         server_url: str,
+        *,
         auth_token: str | None = None,
         username: str | None = None,
         password: str | None = None,
         options: dict[str, Any] | None = None,
     ) -> None:
         """Initialize Jira service."""
-        self.client = JiraClient(server_url, auth_token, username, password, options)
+        self.client = JiraClient(server_url, auth_token, username, password, options=options)
 
     def get_issue(self, issue_key: str) -> Issue:
         """Get issue details by key.
@@ -40,7 +41,7 @@ class JiraService:
         """
         return self.client.get_issue(issue_key)
 
-    def get_releases(
+    def get_releases(  # noqa: PLR0913
         self,
         project_key: str,
         starts_with: str | None = None,
@@ -165,6 +166,7 @@ class JiraService:
 @lru_cache
 def get_jira_service(
     server_url: str,
+    *,
     auth_token: str | None = None,
     username: str | None = None,
     password: str | None = None,
@@ -184,7 +186,7 @@ def get_jira_service(
     """
     if getattr(config.services, "demo_mode", False):
         return MockJiraService()
-    return JiraService(server_url, auth_token, username, password, options)
+    return JiraService(server_url, auth_token=auth_token, username=username, password=password, options=options)
 
 
 def _matches_format(s: str, prefix: str) -> bool:

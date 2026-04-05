@@ -14,9 +14,9 @@ class LdapService:
         server_url: str,
         base_dn: str,
         username: str,
+        *,
         password: str | None = None,
         domain: str | None = None,
-        *,
         use_ssl: bool = True,
     ) -> None:
         """Initialize the LdapService with server details and user credentials."""

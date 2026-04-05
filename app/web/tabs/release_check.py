@@ -6,7 +6,7 @@ from urllib.parse import parse_qs, urlparse
 
 from nicegui import ui
 
-from app.logic.release_checker import ReleaseChecker
+from app.logic.release_checker import ReleaseChecker, ReleaseCheckerConfig
 
 
 class NiceGuiLogger:
@@ -20,7 +20,7 @@ class NiceGuiLogger:
         """
         self.log_element = log_element
 
-    def log(self, message: str, nl: bool = True) -> None:  # noqa: ARG002
+    def log(self, message: str, *, nl: bool = True) -> None:  # noqa: ARG002
         """Log a message.
 
         Args:
@@ -78,20 +78,22 @@ def release_check_tab() -> None:  # noqa: PLR0915
 
             async def run_check() -> None:
                 log_area.clear()
-                logger = NiceGuiLogger(log_area)
+                ui_logger = NiceGuiLogger(log_area)
 
                 checker = ReleaseChecker(
-                    project_key=project_key.value,
-                    release_prefix=release_prefix.value,
-                    release=release.value or None,
-                    stop_psrv=stop_psrv,
-                    start_psrv=start_psrv,
-                    hard_reset_repo=hard_reset_repo.value,
-                    update_tools=update_tools.value,
-                    resync_tickets=resync_tickets.value,
-                    push_commit=push_commit.value,
-                    reply_to_message_id=reply_to_message_id.value or "",
-                    logger=logger,
+                    checker_config=ReleaseCheckerConfig(
+                        project_key=project_key.value,
+                        release_prefix=release_prefix.value,
+                        release=release.value,
+                        stop_psrv=stop_psrv,
+                        start_psrv=start_psrv,
+                        hard_reset_repo=hard_reset_repo.value,
+                        update_tools=update_tools.value,
+                        resync_tickets=resync_tickets.value,
+                        push_commit=push_commit.value,
+                        reply_to_message_id=reply_to_message_id.value or "",
+                        logger=ui_logger,
+                    )
                 )
 
                 ui.notify("Starting release check...")

@@ -4,6 +4,7 @@ import os
 import subprocess  # noqa: S404
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from time import sleep
 from typing import Self
@@ -19,41 +20,32 @@ from app.logic.utils.file_manager import download_file, move_to_storage
 from app.logic.utils.path_helper import get_java_exec_path, get_psrv_jar_path
 
 
+@dataclass
+class PsrvConfig:
+    """Configuration for PSRV service."""
+
+    java_path: Path
+    psrv_path: Path
+    horizon_home_path: Path
+    server_url: str
+    http_port: int
+    agent_port: int
+    websocket_port: int
+    env: str
+    ssh_private_key: str
+    setup: str
+    artifactory_host: str
+    remote_repository: str
+    open_browser: bool
+
+
 class PsrvService:
     """Service for interacting with PSRV."""
 
-    def __init__(
-        self,
-        java_path: Path,
-        psrv_path: Path,
-        horizon_home_path: Path,
-        server_url: str,
-        http_port: int,
-        agent_port: int,
-        websocket_port: int,
-        env: str,
-        ssh_private_key: str,
-        setup: str,
-        artifactory_host: str,
-        remote_repository: str,
-        *,
-        open_browser: bool,
-    ) -> None:
+    def __init__(self, psrv_config: PsrvConfig) -> None:
         """Initialize the PSRV service."""
-        self.java_path = java_path
-        self.psrv_path = psrv_path
-        self.horizon_home_path = horizon_home_path
+        self.psrv_config = psrv_config
         self.process = None
-        self.server_url = server_url
-        self.http_port = http_port
-        self.agent_port = agent_port
-        self.websocket_port = websocket_port
-        self.env = env
-        self.ssh_private_key = ssh_private_key
-        self.setup = setup
-        self.artifactory_host = artifactory_host
-        self.remote_repository = remote_repository
-        self.open_browser = open_browser
 
     @classmethod
     def from_config(cls) -> Self:
@@ -68,29 +60,31 @@ class PsrvService:
         psrv_config = config.services.psrv
 
         return cls(
-            java_path=get_java_exec_path(),
-            psrv_path=get_psrv_jar_path(),
-            horizon_home_path=config.filesystem.path / "data" / "psrv",
-            server_url=psrv_config.server_url,
-            http_port=psrv_config.http_port,
-            agent_port=psrv_config.agent_port,
-            websocket_port=psrv_config.websocket_port,
-            env=psrv_config.env,
-            ssh_private_key=psrv_config.ssh_private_key,
-            setup=psrv_config.setup,
-            artifactory_host=psrv_config.artifactory_host,
-            remote_repository=psrv_config.packaging_repository,
-            open_browser=psrv_config.open_browser,
+            PsrvConfig(
+                java_path=get_java_exec_path(),
+                psrv_path=get_psrv_jar_path(),
+                horizon_home_path=config.filesystem.path / "data" / "psrv",
+                server_url=psrv_config.server_url,
+                http_port=psrv_config.http_port,
+                agent_port=psrv_config.agent_port,
+                websocket_port=psrv_config.websocket_port,
+                env=psrv_config.env,
+                ssh_private_key=psrv_config.ssh_private_key,
+                setup=psrv_config.setup,
+                artifactory_host=psrv_config.artifactory_host,
+                remote_repository=psrv_config.packaging_repository,
+                open_browser=psrv_config.open_browser,
+            )
         )
 
     def start(self) -> None:
         """Start the PSRV."""
         env = os.environ.copy()
-        self.horizon_home_path.mkdir(parents=True, exist_ok=True)
-        env["HORIZON_HOME"] = str(self.horizon_home_path.resolve())
+        self.psrv_config.horizon_home_path.mkdir(parents=True, exist_ok=True)
+        env["HORIZON_HOME"] = str(self.psrv_config.horizon_home_path.resolve())
 
-        java_path_resolved = self.java_path.resolve()
-        psrv_path_resolved = self.psrv_path.resolve()
+        java_path_resolved = self.psrv_config.java_path.resolve()
+        psrv_path_resolved = self.psrv_config.psrv_path.resolve()
 
         command = [
             java_path_resolved,
@@ -102,25 +96,25 @@ class PsrvService:
             "-shallowClone",
             "true",  # default is true
             "-serverUrl",
-            self.server_url,
+            self.psrv_config.server_url,
             "-httpPort",
-            str(self.http_port),
+            str(self.psrv_config.http_port),
             "-agentPort",
-            str(self.agent_port),
+            str(self.psrv_config.agent_port),
             "-websocketPort",
-            str(self.websocket_port),
+            str(self.psrv_config.websocket_port),
             "-env",
-            self.env,
+            self.psrv_config.env,
             "-sshPrivateKey",
-            self.ssh_private_key,
+            self.psrv_config.ssh_private_key,
             "-setup",
-            self.setup,
+            self.psrv_config.setup,
             "-artifactoryHost",
-            self.artifactory_host,
+            self.psrv_config.artifactory_host,
             "-remoteRepository",
-            self.remote_repository,
+            self.psrv_config.remote_repository,
             "-openBrowser",
-            str(self.open_browser).lower(),
+            str(self.psrv_config.open_browser).lower(),
         ]
 
         process = subprocess.Popen(  # noqa: S603
@@ -142,28 +136,28 @@ class PsrvService:
         """
         session = requests.Session()
         session.post(
-            url=f"{self.server_url}/api/login",
+            url=f"{self.psrv_config.server_url}/api/login",
             data={"login": config.services.psrv.user, "password": config.services.psrv.password},
         ).raise_for_status()
         return session
 
     def reset_repo(self, session: requests.Session) -> None:
         """Reset the local repository."""
-        session.post(f"{self.server_url}/api/repo/reset/repo").raise_for_status()
+        session.post(f"{self.psrv_config.server_url}/api/repo/reset/repo").raise_for_status()
 
     def pull_repo(self, session: requests.Session) -> None:
         """Pull changes from the remote repository."""
-        session.post(f"{self.server_url}/api/repo/pull/repo").raise_for_status()
+        session.post(f"{self.psrv_config.server_url}/api/repo/pull/repo").raise_for_status()
 
     def push_repo(self, session: requests.Session) -> None:
         """Push changes to the remote repository."""
-        session.post(f"{self.server_url}/api/repo/push/repo").raise_for_status()
+        session.post(f"{self.psrv_config.server_url}/api/repo/push/repo").raise_for_status()
 
-    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str, tickets: list) -> None:  # noqa: ARG002
+    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str) -> None:
         """Sync tickets for a given release."""
         # Note: 'tickets' arg currently unused in payload but kept for signature consistency if needed later
         session.post(
-            url=f"{self.server_url}/api/distribution/release/{distribution}/{release_name}/tickets",
+            url=f"{self.psrv_config.server_url}/api/distribution/release/{distribution}/{release_name}/tickets",
             json=[],
         ).raise_for_status()
 
@@ -174,7 +168,7 @@ class PsrvService:
             Dictionary containing release information from PSRV.
         """
         return session.get(
-            f"{self.server_url}/api/distribution/release/{distribution}/{release_name}",
+            f"{self.psrv_config.server_url}/api/distribution/release/{distribution}/{release_name}",
         ).json()
 
     def create_dummy_cr(self, session: requests.Session, distribution: str, release_name: str) -> dict:
@@ -184,13 +178,13 @@ class PsrvService:
             Dictionary containing the created dummy change request details.
         """
         return session.post(
-            url=f"{self.server_url}/api/distribution/changeRequest/{distribution}/{release_name}",
+            url=f"{self.psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{release_name}",
             json={"ticketIds": [], "note": "dummy-cr"},
         ).json()
 
     def delete_cr(self, session: requests.Session, cr_url: str) -> None:
         """Delete a change request."""
-        session.delete(f"{self.server_url}{cr_url}").raise_for_status()
+        session.delete(f"{self.psrv_config.server_url}{cr_url}").raise_for_status()
 
     def get_repo_info(self, session: requests.Session) -> dict:
         """Get repository information.
@@ -198,9 +192,10 @@ class PsrvService:
         Returns:
             Dictionary containing full repository details.
         """
-        return session.get(f"{self.server_url}/api/repository").json()
+        return session.get(f"{self.psrv_config.server_url}/api/repository").json()
 
-    def find_outdated_packages(self, dummy_cr: dict, psrv_repo: dict) -> list[dict]:  # noqa: PLR6301
+    @staticmethod
+    def find_outdated_packages(dummy_cr: dict, psrv_repo: dict) -> list[dict]:
         """Find outdated packages using the dummy CR and repo info.
 
         Returns:
@@ -243,7 +238,7 @@ class PsrvService:
                   False otherwise.
         """
         try:
-            r = requests.get(self.server_url, timeout=0.2)
+            r = requests.get(self.psrv_config.server_url, timeout=0.2)
             r.raise_for_status()
         except RequestException:
             return False

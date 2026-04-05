@@ -4,7 +4,7 @@ import base64
 import datetime
 import sys
 import uuid
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import Any
 from urllib.parse import urljoin
 
@@ -25,42 +25,49 @@ from app.logic.services.mock_services import (
     MockPsrvService,
 )
 from app.logic.services.psrv import PsrvService
-from app.logic.services.release_report import ReleaseReportGenerator
-from app.logic.services.teams import TeamsService
+from app.logic.services.release_report import ReleaseReportGenerator, ReportContext
+from app.logic.services.teams import TeamsMessageContext, TeamsService
 from app.logic.utils.logger import ConsoleLogger, ProgressLogger
+
+
+@dataclass
+class ReleaseCheckerConfig:
+    """Configuration for ReleaseChecker."""
+
+    project_key: str
+    release_prefix: str
+    release: str | None
+    stop_psrv: bool
+    start_psrv: bool
+    hard_reset_repo: bool
+    update_tools: bool
+    resync_tickets: bool
+    push_commit: bool
+    reply_to_message_id: str
+    logger: ProgressLogger | None = None
 
 
 class ReleaseChecker:
     """Core logic for checking the release status."""
 
-    def __init__(
-        self,
-        project_key: str,
-        release_prefix: str,
-        release: str | None,
-        stop_psrv: bool,
-        start_psrv: bool,
-        hard_reset_repo: bool,
-        update_tools: bool,
-        resync_tickets: bool,
-        push_commit: bool,
-        reply_to_message_id: str,
-        logger: ProgressLogger | None = None,
-    ) -> None:
+    def __init__(self, checker_config: ReleaseCheckerConfig) -> None:
         """Initialize the release checker."""
-        self.project_key = project_key
-        self.release_prefix = release_prefix
-        self.release = release
-        self.stop_psrv = stop_psrv
-        self.start_psrv = start_psrv
-        self.hard_reset_repo = hard_reset_repo
-        self.update_tools = update_tools
-        self.resync_tickets = resync_tickets
-        self.push_commit = push_commit
-        self.reply_to_message_id = reply_to_message_id
-        self.logger = logger or ConsoleLogger()
+        self.project_key = checker_config.project_key
+        self.release_prefix = checker_config.release_prefix
+        self.release = checker_config.release
+        self.stop_psrv = checker_config.stop_psrv
+        self.start_psrv = checker_config.start_psrv
+        self.hard_reset_repo = checker_config.hard_reset_repo
+        self.update_tools = checker_config.update_tools
+        self.resync_tickets = checker_config.resync_tickets
+        self.push_commit = checker_config.push_commit
+        self.reply_to_message_id = checker_config.reply_to_message_id
+        self.logger = checker_config.logger
 
-        self.report_generator = ReleaseReportGenerator(release_prefix)
+        if self.logger is None:
+            self.logger = ConsoleLogger()
+
+        self.report_generator = ReleaseReportGenerator(self.release_prefix)
 
         # Initialize LDAP service for TeamsService
         if config.services.demo_mode:
@@ -80,8 +87,8 @@ class ReleaseChecker:
         # Monkey patch logger to capture logs
         original_log = self.logger.log
 
-        def log_wrapper(message: str, nl: bool = True) -> None:
-            original_log(message, nl)
+        def log_wrapper(message: str, *, nl: bool = True) -> None:
+            original_log(message, nl=nl)
             self.execution_logs.append(message)
 
         self.logger.log = log_wrapper
@@ -137,13 +144,15 @@ class ReleaseChecker:
         # Generate Table
         self.logger.log("Preparing ticket information table... ", nl=False)
         table, tickets_summary = self.report_generator.generate_tickets_summary(
-            jira_release_tickets=jira_release_tickets,
-            tickets_from_psrv_release=tickets_from_psrv,
-            jira_release_tickets_ids=jira_release_tickets_ids,
-            psrv_release_info=psrv_release_info,
-            psrv_disabled_crs=psrv_disabled_crs,
-            known_packages=known_packages,
-            next_release_name=next_release.name,
+            ReportContext(
+                jira_release_tickets=jira_release_tickets,
+                tickets_from_psrv_release=tickets_from_psrv,
+                jira_release_tickets_ids=jira_release_tickets_ids,
+                psrv_release_info=psrv_release_info,
+                psrv_disabled_crs=psrv_disabled_crs,
+                known_packages=known_packages,
+                next_release_name=next_release.name,
+            )
         )
         self.logger.log("Done!")
 
@@ -393,7 +402,7 @@ class ReleaseChecker:
 
             return psrv_release_info, outdated_packages
 
-    def _send_teams_notification(  # noqa: PLR0914, PLR0915
+    def _send_teams_notification(  # noqa: PLR0913, PLR0914, PLR0915, PLR0917
         self,
         jira: Any,
         next_release: Any,
@@ -578,12 +587,14 @@ class ReleaseChecker:
             tickets_by_assignee_rows.append(row)
 
         teams_message = self.teams_service.create_message(
-            card_data=card_data,
-            tickets_by_assignee_rows=tickets_by_assignee_rows,
-            entities=entities,
-            tagged_people_text_block=tagged_people_text_block,
-            reply_to_message_id=self.reply_to_message_id,
-            execution_id=execution_id,
+            TeamsMessageContext(
+                card_data=card_data,
+                tickets_by_assignee_rows=tickets_by_assignee_rows,
+                entities=entities,
+                tagged_people_text_block=tagged_people_text_block,
+                reply_to_message_id=self.reply_to_message_id,
+                execution_id=execution_id,
+            )
         )
         self.logger.log("Done!")
 
