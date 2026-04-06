@@ -196,23 +196,7 @@ class ReleaseChecker:
             t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv
         ]
 
-        # Send Teams Notification (also heavy I/O)
-        if getattr(config.services, "teams", None) and config.services.teams.send_notifications:
-            await self._send_teams_notification(
-                jira,
-                next_release,
-                tickets_only_in_jira,
-                psrv_disabled_crs,
-                outdated_packages,
-                tickets_with_invalid_pkgs,
-                unready_tickets,
-                tickets_summary,
-                tickets_only_in_psrv,
-                jira_release_tickets,
-                execution_id,
-            )
-
-        # Save History at the very end to capture all logs
+        # Save History BEFORE attempting Teams notification to preserve report data
         self.logger.log("Saving history... ", nl=False)
 
         # Re-calculate tickets_by_assignee to persist it
@@ -232,42 +216,80 @@ class ReleaseChecker:
             key = assignee.displayName if assignee else "Unassigned"
             serialized_tickets_by_assignee[key] = data
 
+        report_summary = {
+            "tickets_count": len(tickets_summary),
+            "unready_tickets_count": len(unready_tickets),
+            "invalid_h3_pkgs_count": len(tickets_with_invalid_pkgs),
+            "missing_psrv_count": len(tickets_only_in_jira),
+            "missing_jira_count": len(tickets_only_in_psrv),
+            "tickets_summary": [
+                {
+                    **asdict(t),
+                    "assignee": {
+                        "displayName": t.assignee.displayName,
+                        "emailAddress": getattr(t.assignee, "emailAddress", ""),
+                        "key": getattr(t.assignee, "key", ""),
+                    }
+                    if t.assignee
+                    else None,
+                    "status": {
+                        "name": t.status.name,
+                        "statusCategory": {"key": t.status.statusCategory.key},
+                    }
+                    if t.status
+                    else None,
+                }
+                for t in tickets_summary
+            ],
+            "tickets_by_assignee": serialized_tickets_by_assignee,
+        }
+
         await asyncio.to_thread(
             self.history_service.save_execution,
             project_key=self.project_key,
             release_name=next_release.name,
             status="success",
-            report_summary={
-                "tickets_count": len(tickets_summary),
-                "unready_tickets_count": len(unready_tickets),
-                "invalid_h3_pkgs_count": len(tickets_with_invalid_pkgs),
-                "missing_psrv_count": len(tickets_only_in_jira),
-                "missing_jira_count": len(tickets_only_in_psrv),
-                "tickets_summary": [
-                    {
-                        **asdict(t),
-                        "assignee": {
-                            "displayName": t.assignee.displayName,
-                            "emailAddress": getattr(t.assignee, "emailAddress", ""),
-                            "key": getattr(t.assignee, "key", ""),
-                        }
-                        if t.assignee
-                        else None,
-                        "status": {
-                            "name": t.status.name,
-                            "statusCategory": {"key": t.status.statusCategory.key},
-                        }
-                        if t.status
-                        else None,
-                    }
-                    for t in tickets_summary
-                ],
-                "tickets_by_assignee": serialized_tickets_by_assignee,
-            },
+            report_summary=report_summary,
             logs=self.execution_logs,
             execution_id=execution_id,
         )
         self.logger.log("Done!")
+
+        # Send Teams Notification (after history is safely persisted)
+        if getattr(config.services, "teams", None) and config.services.teams.send_notifications:
+            try:
+                await self._send_teams_notification(
+                    jira,
+                    next_release,
+                    tickets_only_in_jira,
+                    psrv_disabled_crs,
+                    outdated_packages,
+                    tickets_with_invalid_pkgs,
+                    unready_tickets,
+                    tickets_summary,
+                    tickets_only_in_psrv,
+                    jira_release_tickets,
+                    execution_id,
+                )
+            except Exception:  # noqa: BLE001
+                tb_str = traceback.format_exc()
+                self.logger.log(f"[WARNING] Teams notification failed:\n{tb_str}")
+                self.logger.log("Report was saved successfully. Updating status to 'partial'...")
+                try:
+                    await asyncio.to_thread(
+                        self.history_service.save_execution,
+                        project_key=self.project_key,
+                        release_name=next_release.name,
+                        status="partial",
+                        report_summary={
+                            **report_summary,
+                            "teams_error": tb_str,
+                        },
+                        logs=self.execution_logs,
+                        execution_id=execution_id,
+                    )
+                except Exception:  # noqa: BLE001
+                    self.logger.log("[WARNING] Failed to update history record with partial status.")
 
         return table
 

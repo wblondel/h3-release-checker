@@ -40,7 +40,8 @@ def history_tab(  # noqa: C901, PLR0915
                     ui.label(report_name_label).classes("text-xl font-bold")
 
                     status = execution["status"]
-                    status_color = "text-red" if status == "error" else "text-green"
+                    status_colors = {"error": "text-red", "partial": "text-orange", "success": "text-green"}
+                    status_color = status_colors.get(status, "text-grey")
                     ui.label(f"Status: {status}").classes(f"font-semibold {status_color}")
 
                 ui.separator()
@@ -58,6 +59,16 @@ def history_tab(  # noqa: C901, PLR0915
                         for line in execution.get("logs", []):
                             log.push(line)
                     return
+
+                # If the execution is partial (report OK, Teams failed), show a warning banner
+                if execution["status"] == "partial":
+                    teams_error = summary.get("teams_error", "Unknown error")
+                    with ui.card().classes("w-full bg-orange-50 border-l-4 border-orange-400 p-4 mt-2"):
+                        ui.label("⚠ Teams notification failed").classes("font-bold text-orange")
+                        ui.label("The report was generated successfully but could not be sent to Teams.")
+                        with ui.expansion("Teams Error Details").classes("w-full mt-2"):
+                            ui.code(teams_error).classes("w-full")
+                    ui.separator()
 
                 # Report Summary Stats
                 with ui.grid(columns=4).classes("w-full gap-4"):
@@ -266,8 +277,8 @@ def history_tab(  # noqa: C901, PLR0915
                         """
                         <q-td :props="props">
                             <q-badge
-                                :color="props.value === 'error' ? 'red' : 'green'"
-                                :label="props.value"
+                        :color="props.value === 'error' ? 'red' : props.value === 'partial' ? 'orange' : 'green'"
+                        :label="props.value"
                             />
                         </q-td>
                         """,
