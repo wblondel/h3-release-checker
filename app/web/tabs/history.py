@@ -1,5 +1,6 @@
 """History tab definition for the web UI."""
 
+import json
 from collections.abc import Callable
 from datetime import datetime
 
@@ -36,6 +37,23 @@ def _jira_ticket_url(ticket_id: str) -> str:
     """
     base = config.services.jira.base_url.rstrip("/")
     return f"{base}/browse/{ticket_id}"
+
+
+def _format_duration(seconds: float | None) -> str:
+    """Format duration in seconds to a human-readable string.
+
+    Args:
+        seconds: Duration in seconds, or None.
+
+    Returns:
+        Formatted string like '2m 35s' or '—' if None.
+    """
+    if seconds is None:
+        return "—"
+    minutes, secs = divmod(int(seconds), 60)
+    if minutes > 0:
+        return f"{minutes}m {secs}s"
+    return f"{secs}s"
 
 
 def history_tab(
@@ -103,9 +121,14 @@ def _render_list_view(
     """
     executions = service.list_executions()
 
-    # Format timestamps for display
+    # Format timestamps and duration for display
     for ex in executions:
         ex["display_time"] = _format_timestamp(ex["timestamp"])
+        ex["display_duration"] = _format_duration(ex.get("duration_seconds"))
+
+    # Collect unique values for filters
+    all_statuses = sorted({ex["status"] for ex in executions})
+    all_releases = sorted({ex["release_name"] for ex in executions})
 
     with ui.row().classes("w-full justify-between items-center mb-4"):
         ui.label("Execution History").classes("text-xl font-bold")
@@ -126,10 +149,25 @@ def _render_list_view(
         ui.label("No history available.")
         return
 
+    # Filters
+    with ui.row().classes("w-full gap-4 mb-2 items-end"):
+        status_filter = ui.select(
+            ["All", *all_statuses],
+            value="All",
+            label="Status",
+        ).classes("w-36")
+
+        release_filter = ui.select(
+            ["All", *all_releases],
+            value="All",
+            label="Release",
+        ).classes("w-48")
+
     columns = [
         {"name": "timestamp", "label": "Time", "field": "display_time", "sortable": True},
         {"name": "release", "label": "Release", "field": "release_name", "sortable": True},
         {"name": "project", "label": "Project", "field": "project_key", "sortable": True},
+        {"name": "duration", "label": "Duration", "field": "display_duration", "sortable": True},
         {"name": "status", "label": "Status", "field": "status", "sortable": True},
         {"name": "actions", "label": "Actions", "field": "actions"},
     ]
@@ -188,8 +226,21 @@ def _render_list_view(
 
         table.on("delete", delete_row)
 
+    # Wire filters to table
+    def apply_filters() -> None:
+        filtered = executions
+        if status_filter.value != "All":
+            filtered = [ex for ex in filtered if ex["status"] == status_filter.value]
+        if release_filter.value != "All":
+            filtered = [ex for ex in filtered if ex["release_name"] == release_filter.value]
+        table.rows = filtered
+        table.update()
 
-def _render_detail_view(
+    status_filter.on_value_change(lambda _: apply_filters())
+    release_filter.on_value_change(lambda _: apply_filters())
+
+
+def _render_detail_view(  # noqa: PLR0915
     service: HistoryService,
     state: dict,
     show_list: Callable[[], None],
@@ -213,13 +264,22 @@ def _render_detail_view(
         report_name_label = f"Report: {execution['release_name']} ({execution['project_key']})"
         ui.label(report_name_label).classes("text-xl font-bold")
 
-        status = execution["status"]
-        status_colors = {"error": "text-red", "partial": "text-orange", "success": "text-green"}
-        status_color = status_colors.get(status, "text-grey")
-        ui.label(f"Status: {status}").classes(f"font-semibold {status_color}")
+        with ui.row().classes("items-center gap-4"):
+            status = execution["status"]
+            status_colors = {"error": "text-red", "partial": "text-orange", "success": "text-green"}
+            status_color = status_colors.get(status, "text-grey")
+            ui.label(f"Status: {status}").classes(f"font-semibold {status_color}")
 
-    # Show formatted timestamp
-    ui.label(f"Executed: {_format_timestamp(execution['timestamp'])}").classes("text-sm text-grey")
+            def download_json() -> None:
+                content = json.dumps(execution, indent=2, default=str)
+                ui.download(content.encode(), f"report_{state['selected_id']}.json")
+
+            ui.button("Export JSON", on_click=download_json, icon="download").props("flat color=primary dense")
+
+    # Show formatted timestamp and duration
+    duration = _format_duration(execution.get("duration_seconds"))
+    meta_text = f"Executed: {_format_timestamp(execution['timestamp'])}  ·  Duration: {duration}"
+    ui.label(meta_text).classes("text-sm text-grey")
 
     ui.separator()
 

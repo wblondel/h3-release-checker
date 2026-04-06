@@ -22,6 +22,7 @@ class ExecutionRecord:
     status: str
     report_summary: dict[str, Any]
     logs: list[str]
+    duration_seconds: float | None = None
 
 
 class HistoryService:
@@ -45,6 +46,7 @@ class HistoryService:
         report_summary: dict[str, Any],
         logs: list[str],
         execution_id: str | None = None,
+        duration_seconds: float | None = None,
     ) -> str:
         """Save an execution record and return its ID.
 
@@ -55,6 +57,7 @@ class HistoryService:
             report_summary: JSON summary.
             logs: Execution logs list.
             execution_id: Optional ID.
+            duration_seconds: Optional execution duration in seconds.
 
         Returns:
             The execution ID.
@@ -70,6 +73,7 @@ class HistoryService:
             status=status,
             report_summary=report_summary,
             logs=logs,
+            duration_seconds=duration_seconds,
         )
 
         file_path = self.storage_dir / f"{execution_id}.json"
@@ -96,6 +100,7 @@ class HistoryService:
                         "project_key": data["project_key"],
                         "release_name": data["release_name"],
                         "status": data["status"],
+                        "duration_seconds": data.get("duration_seconds"),
                     })
             except (json.JSONDecodeError, KeyError):
                 continue

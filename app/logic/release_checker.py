@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import datetime
+import time
 import traceback
 import uuid
 from dataclasses import asdict, dataclass
@@ -101,6 +102,8 @@ class ReleaseChecker:
         Returns:
             The generated pretty table.
         """
+        start_time = time.monotonic()
+
         # Tools update happens sequentially before network bounds
         await asyncio.to_thread(self._update_tools)
 
@@ -110,26 +113,29 @@ class ReleaseChecker:
         execution_id = str(uuid.uuid4())
 
         try:
-            table = await self._run_check(jira, execution_id)
+            table = await self._run_check(jira, execution_id, start_time)
         except Exception:
             # Persist the failure so it appears in history
             tb_str = traceback.format_exc()
             self.logger.log(f"[ERROR] {tb_str}")
-            await self._save_failure_record(execution_id, error_traceback=tb_str)
+            elapsed = time.monotonic() - start_time
+            await self._save_failure_record(execution_id, error_traceback=tb_str, duration_seconds=elapsed)
             raise
 
         return table
 
-    async def _run_check(  # noqa: PLR0914
+    async def _run_check(  # noqa: PLR0914, PLR0915
         self,
         jira: Any,
         execution_id: str,
+        start_time: float,
     ) -> Any:
         """Execute the core release check workflow.
 
         Args:
             jira: The Jira client instance.
             execution_id: Unique identifier for this execution.
+            start_time: Monotonic start time for duration tracking.
 
         Returns:
             The generated pretty table.
@@ -244,6 +250,8 @@ class ReleaseChecker:
             "tickets_by_assignee": serialized_tickets_by_assignee,
         }
 
+        elapsed = time.monotonic() - start_time
+
         await asyncio.to_thread(
             self.history_service.save_execution,
             project_key=self.project_key,
@@ -252,6 +260,7 @@ class ReleaseChecker:
             report_summary=report_summary,
             logs=self.execution_logs,
             execution_id=execution_id,
+            duration_seconds=round(elapsed, 1),
         )
         self.logger.log("Done!")
 
@@ -293,12 +302,15 @@ class ReleaseChecker:
 
         return table
 
-    async def _save_failure_record(self, execution_id: str, *, error_traceback: str) -> None:
+    async def _save_failure_record(
+        self, execution_id: str, *, error_traceback: str, duration_seconds: float | None = None
+    ) -> None:
         """Persist a failed execution record to history.
 
         Args:
             execution_id: The execution identifier.
             error_traceback: The formatted traceback string.
+            duration_seconds: Optional execution duration in seconds.
         """
         try:
             await asyncio.to_thread(
@@ -309,6 +321,7 @@ class ReleaseChecker:
                 report_summary={"error": error_traceback},
                 logs=self.execution_logs,
                 execution_id=execution_id,
+                duration_seconds=round(duration_seconds, 1) if duration_seconds else None,
             )
         except Exception:  # noqa: BLE001
             # If saving itself fails, log it but don't mask the original error
