@@ -59,12 +59,14 @@ def _format_duration(seconds: float | None) -> str:
 def history_tab(
     execution_id: str | None = None,
     on_navigate: Callable[[str | None], None] | None = None,
+    role: str = "readwrite",
 ) -> None:
     """Render the history tab.
 
     Args:
         execution_id: Optional ID to auto-load.
         on_navigate: Callback to update the browser URL on navigation.
+        role: The user's role ('readwrite' or 'read').
     """
     service = HistoryService()
 
@@ -75,9 +77,9 @@ def history_tab(
     def render_content() -> None:
         with ui.column().classes("w-full max-w-7xl mx-auto items-stretch"):
             if state["selected_id"]:
-                _render_detail_view(service, state, show_list)
+                _render_detail_view(service, state, show_list, role=role)
             else:
-                _render_list_view(service, show_detail, render_content)
+                _render_list_view(service, show_detail, render_content, role=role)
 
     def show_list() -> None:
         state["selected_id"] = None
@@ -111,6 +113,8 @@ def _render_list_view(
     service: HistoryService,
     show_detail: Callable[[str], None],
     render_content: ui.refreshable,
+    *,
+    role: str = "readwrite",
 ) -> None:
     """Render the execution history list view.
 
@@ -118,6 +122,7 @@ def _render_list_view(
         service: The history service instance.
         show_detail: Callback to navigate to a detail view.
         render_content: The refreshable to trigger on changes.
+        role: The user's role ('readwrite' or 'read').
     """
     executions = service.list_executions()
 
@@ -136,7 +141,7 @@ def _render_list_view(
         with ui.row().classes("gap-2"):
             ui.button("Refresh", on_click=render_content.refresh, icon="refresh").props("flat color=primary")
 
-            if executions:
+            if executions and role == "readwrite":
 
                 def confirm_clear() -> None:
                     count = service.delete_all_executions()
@@ -202,7 +207,9 @@ def _render_list_view(
                     @click="$parent.$emit('view', props.row)"
                 >
                     <q-tooltip>View report</q-tooltip>
-                </q-btn>
+                </q-btn>"""
+            + (
+                """
                 <q-btn
                     size="sm"
                     color="negative"
@@ -212,7 +219,11 @@ def _render_list_view(
                     @click="$parent.$emit('delete', props.row)"
                 >
                     <q-tooltip>Delete</q-tooltip>
-                </q-btn>
+                </q-btn>"""
+                if role == "readwrite"
+                else ""
+            )
+            + """
             </q-td>
             """,
         )
@@ -244,6 +255,8 @@ def _render_detail_view(  # noqa: PLR0915
     service: HistoryService,
     state: dict,
     show_list: Callable[[], None],
+    *,
+    role: str = "readwrite",  # noqa: ARG001
 ) -> None:
     """Render the execution detail view.
 
@@ -251,6 +264,7 @@ def _render_detail_view(  # noqa: PLR0915
         service: The history service instance.
         state: Mutable state dict with selected_id.
         show_list: Callback to return to list view.
+        role: The user's role ('readwrite' or 'read').
     """
     execution = service.get_execution(state["selected_id"])
     if not execution:

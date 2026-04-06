@@ -98,6 +98,17 @@ class DashboardConfig(AppBaseSettings):
     help_url: str | None = Field(default=None, alias="DASHBOARD_HELP_URL")
 
 
+class EntraIdConfig(AppBaseSettings):
+    """Microsoft Entra ID (Azure AD) authentication settings."""
+
+    enabled: bool = Field(default=False, alias="ENTRA_ENABLED")
+    tenant_id: str = Field(default="", alias="ENTRA_TENANT_ID")
+    client_id: str = Field(default="", alias="ENTRA_CLIENT_ID")
+    client_secret: str = Field(default="", alias="ENTRA_CLIENT_SECRET")
+    readwrite_group_id: str = Field(default="", alias="ENTRA_READWRITE_GROUP_ID")
+    read_group_id: str = Field(default="", alias="ENTRA_READ_GROUP_ID")
+
+
 class RootServicesConfig(AppBaseSettings):
     """Root configuration variables mapped inside services."""
 
@@ -115,6 +126,7 @@ class ServicesConfig:
         self.lucca = LuccaConfig()
         self.psrv = PsrvConfigSettings()
         self.dashboard = DashboardConfig()
+        self.entra = EntraIdConfig()
         self._root = RootServicesConfig()
 
     @property
