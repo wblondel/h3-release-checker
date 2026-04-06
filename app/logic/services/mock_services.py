@@ -1,5 +1,6 @@
 """Mock Services for Demo Mode."""
 
+import asyncio
 import time
 from typing import Any
 
@@ -190,41 +191,41 @@ class MockPsrvService:
     def start(self) -> None:
         time.sleep(0.5)
 
-    def wait_for_health(self, logger=None, *args, **kwargs) -> bool:
-        time.sleep(0.5)
+    async def wait_for_health(self, logger=None, *args, **kwargs) -> bool:
+        await asyncio.sleep(0.5)
         return True
 
-    def is_healthy(self) -> bool:
+    async def is_healthy(self) -> bool:
         return True
 
     @classmethod
     def stop(cls, instance=None) -> None:
         pass
 
-    def login(self):
+    async def login(self):
         class MockSession:
-            def __enter__(self):
+            async def __aenter__(self):
                 return self
 
-            def __exit__(self, *args):
+            async def __aexit__(self, *args):
                 pass
 
         return MockSession()
 
-    def reset_repo(self, session) -> None:
-        time.sleep(0.4)
+    async def reset_repo(self, session) -> None:
+        await asyncio.sleep(0.4)
 
-    def pull_repo(self, session) -> None:
-        time.sleep(0.4)
+    async def pull_repo(self, session) -> None:
+        await asyncio.sleep(0.4)
 
-    def push_repo(self, session) -> None:
-        time.sleep(0.4)
+    async def push_repo(self, session) -> None:
+        await asyncio.sleep(0.4)
 
-    def sync_tickets(self, session, distribution, release_name, tickets) -> None:
-        time.sleep(1)
+    async def sync_tickets(self, session, distribution, release_name) -> None:
+        await asyncio.sleep(1)
 
-    def get_release_info(self, session, distribution, release_name):
-        time.sleep(0.3)
+    async def get_release_info(self, session, distribution, release_name):
+        await asyncio.sleep(0.3)
         return {
             # ET-1001, 1003 are common. ET-1009 is only in PSRV (will show missing Jira warning).
             # Missing ET-1002 and ET-1004 (will show missing PSRV warning).
@@ -240,12 +241,12 @@ class MockPsrvService:
             ],
         }
 
-    def create_dummy_cr(self, session, distribution, release_name):
-        time.sleep(0.3)
+    async def create_dummy_cr(self, session, distribution, release_name):
+        await asyncio.sleep(0.3)
         return {"url": "/mocked/cr", "packageRules": [{"packageId": "com.hsoftware.demo.pkg1", "version": "1.0.0"}]}
 
-    def get_repo_info(self, session):
-        time.sleep(0.3)
+    async def get_repo_info(self, session):
+        await asyncio.sleep(0.3)
         return {
             "packages": [
                 {
@@ -257,7 +258,7 @@ class MockPsrvService:
         }
 
     def find_outdated_packages(self, dummy_cr, psrv_repo):
-        time.sleep(0.3)
+        # find_outdated_packages is staticmethod and sync in psrv.py !
         return [
             {
                 "packageId": "com.hsoftware.demo.pkg1",
@@ -267,8 +268,8 @@ class MockPsrvService:
             },
         ]
 
-    def delete_cr(self, session, cr_url) -> None:
-        time.sleep(0.3)
+    async def delete_cr(self, session, cr_url) -> None:
+        await asyncio.sleep(0.3)
 
     @property
     def pid(self) -> int:

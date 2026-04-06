@@ -4,11 +4,29 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urljoin
 
-import requests
+import httpx
 from ldap3.core.exceptions import LDAPException
-from requests.adapters import HTTPAdapter, Retry
 
 from app.logic.config import config
+from app.logic.models.teams_card import (
+    ActionOpenUrl,
+    AdaptiveCard,
+    Attachment,
+    Column,
+    ColumnSet,
+    Fact,
+    FactSet,
+    Image,
+    MentionEntity,
+    MsTeamsMention,
+    MsTeamsProps,
+    Table,
+    TableCell,
+    TableColumnDef,
+    TableRow,
+    TeamsMessage,
+    TextBlock,
+)
 from app.logic.services.ldap import LdapService
 from app.logic.utils.logger import ProgressLogger
 
@@ -18,8 +36,8 @@ class TeamsMessageContext:
     """Context parameters for creating a Teams message."""
 
     card_data: dict
-    tickets_by_assignee_rows: list
-    entities: list
+    tickets_by_assignee_rows: list[TableRow]
+    entities: list[MentionEntity]
     tagged_people_text_block: str
     reply_to_message_id: str
     execution_id: str | None = None
@@ -57,7 +75,7 @@ class TeamsService:
             else ""
         )
 
-    def create_table_row(self, assignee: Any, assignee_data: dict[str, Any]) -> dict[str, Any]:
+    def create_table_row(self, assignee: Any, assignee_data: dict[str, Any]) -> TableRow:
         """Create a table row for the assignee data.
 
         Args:
@@ -65,87 +83,61 @@ class TeamsService:
             assignee_data: The data for the assignee.
 
         Returns:
-            The table row dictionary.
+            The TableRow object.
         """
-        return {
-            "type": "TableRow",
-            "cells": [
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": assignee.displayName,
-                            "wrap": "true",
-                        },
+        return TableRow(
+            cells=[
+                TableCell(
+                    items=[TextBlock(text=assignee.displayName, wrap="true")],
+                    style="accent",
+                ),
+                TableCell(
+                    items=[
+                        TextBlock(
+                            text=self.tickets_list_to_formatted_string(assignee_data["missing_psrv"]), wrap="true"
+                        )
                     ],
-                    "style": "accent",
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": self.tickets_list_to_formatted_string(assignee_data["missing_psrv"]),
-                            "wrap": "true",
-                        },
-                    ],
-                    "style": "accent",
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": self.tickets_list_to_formatted_string(
-                                list(
-                                    set(
-                                        assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"],
-                                    ),
-                                ),
+                    style="accent",
+                ),
+                TableCell(
+                    items=[
+                        TextBlock(
+                            text=self.tickets_list_to_formatted_string(
+                                list(set(assignee_data["missing_jira"] + assignee_data["invalid_fix_versions"]))
                             ),
-                            "wrap": "true",
-                        },
+                            wrap="true",
+                        )
                     ],
-                    "style": "accent",
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": self.tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
-                            "wrap": "true",
-                        },
+                    style="accent",
+                ),
+                TableCell(
+                    items=[
+                        TextBlock(
+                            text=self.tickets_list_to_formatted_string(assignee_data["disabled_change_requests"]),
+                            wrap="true",
+                        )
                     ],
-                    "style": "accent",
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": self.tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
-                            "wrap": "true",
-                        },
+                    style="accent",
+                ),
+                TableCell(
+                    items=[
+                        TextBlock(
+                            text=self.tickets_list_to_formatted_string(assignee_data["invalid_h3_packages"]),
+                            wrap="true",
+                        )
                     ],
-                    "style": "accent",
-                },
-                {
-                    "type": "TableCell",
-                    "items": [
-                        {
-                            "type": "TextBlock",
-                            "text": self.tickets_list_to_formatted_string(assignee_data["unready"]),
-                            "wrap": "true",
-                        },
+                    style="accent",
+                ),
+                TableCell(
+                    items=[
+                        TextBlock(text=self.tickets_list_to_formatted_string(assignee_data["unready"]), wrap="true")
                     ],
-                    "style": "accent",
-                },
-            ],
-        }
+                    style="accent",
+                ),
+            ]
+        )
 
-    def entity_already_exists(self, entities: list[dict[str, Any]], new_entity: dict[str, Any]) -> bool:  # noqa: PLR6301
+    def entity_already_exists(self, entities: list[MentionEntity], new_entity: MentionEntity) -> bool:  # noqa: PLR6301
         """Check if an entity with the same mentioned ID already exists in the list.
 
         Args:
@@ -155,11 +147,9 @@ class TeamsService:
         Returns:
             True if it exists, False otherwise.
         """
-        return any(
-            entity.get("mentioned", {}).get("id") == new_entity.get("mentioned", {}).get("id") for entity in entities
-        )
+        return any(entity.mentioned.id == new_entity.mentioned.id for entity in entities)
 
-    def create_mention_entity(self, display_name: str, upn: str) -> dict[str, Any]:  # noqa: PLR6301
+    def create_mention_entity(self, display_name: str, upn: str) -> MentionEntity:  # noqa: PLR6301
         """Create a mention entity for Teams messaging.
 
         Args:
@@ -167,21 +157,20 @@ class TeamsService:
             upn: The user principal name.
 
         Returns:
-            The mention entity dictionary.
+            The MentionEntity object.
         """
-        return {
-            "type": "mention",
-            "text": f"<at>{display_name}</at>",
-            "mentioned": {
-                "id": upn,
-                "name": display_name,
-            },
-        }
+        return MentionEntity(
+            text=f"<at>{display_name}</at>",
+            mentioned=MsTeamsMention(
+                id=upn,
+                name=display_name,
+            ),
+        )
 
     def add_entity_to_tagged_people(
         self,
-        entity: dict[str, Any],
-        entities: list[dict[str, Any]],
+        entity: MentionEntity,
+        entities: list[MentionEntity],
         tagged_people_text_block: str,
     ) -> str:
         """Add entity to the tagged people list if it doesn't already exist.
@@ -199,7 +188,7 @@ class TeamsService:
                 tagged_people_text_block += ", "
 
             entities.append(entity)
-            tagged_people_text_block += f"{entity['text']}"
+            tagged_people_text_block += f"{entity.text}"
 
         return tagged_people_text_block
 
@@ -241,7 +230,7 @@ class TeamsService:
     def process_ticket_reviewer(
         self,
         reviewer: Any,
-        entities: list[dict[str, Any]],
+        entities: list[MentionEntity],
         tagged_people_text_block: str,
     ) -> str:
         """Process QC assignee or code reviewer for a ticket.
@@ -279,14 +268,14 @@ class TeamsService:
     def create_message(  # noqa: PLR6301
         self,
         context: TeamsMessageContext,
-    ) -> dict[str, Any]:
-        """Create the Teams message dictionary.
+    ) -> TeamsMessage:
+        """Create the Teams message using strict Pydantic modeling.
 
         Args:
             context: Message generation context.
 
         Returns:
-            The full JSON dictionary to send to MS Teams.
+            The validated TeamsMessage object structure.
         """
         release_name_text = f"{context.card_data['project']['name']} - {context.card_data['release']['name']}"
 
@@ -295,171 +284,94 @@ class TeamsService:
         else:
             start_date_text = "No start date"
 
-        return {
-            "type": "message",
-            "attachments": [
-                {
-                    "contentType": "application/vnd.microsoft.card.adaptive",
-                    "contentUrl": "null",
-                    "content": {
-                        "type": "AdaptiveCard",
-                        "body": [
-                            {
-                                "type": "ColumnSet",
-                                "columns": [
-                                    {
-                                        "type": "Column",
-                                        "items": [
-                                            {
-                                                "type": "Image",
-                                                "style": "Person",
-                                                "url": f"{context.card_data['project']['avatar']}",
-                                                "altText": release_name_text,
-                                                "size": "Small",
-                                            },
-                                        ],
-                                        "width": "auto",
-                                    },
-                                    {
-                                        "type": "Column",
-                                        "items": [
-                                            {
-                                                "type": "TextBlock",
-                                                "weight": "Bolder",
-                                                "text": release_name_text,
-                                                "wrap": "true",
-                                            },
-                                            {
-                                                "type": "TextBlock",
-                                                "spacing": "None",
-                                                "text": start_date_text,
-                                                "isSubtle": "true",
-                                                "wrap": "true",
-                                            },
-                                        ],
-                                        "width": "stretch",
-                                    },
-                                ],
-                            },
-                            {
-                                "type": "TextBlock",
-                                "text": f"{context.card_data['description']}",
-                                "wrap": "true",
-                            },
-                            {
-                                "type": "FactSet",
-                                "facts": context.card_data["properties"],
-                            },
-                            {
-                                "type": "TextBlock",
-                                "text": context.tagged_people_text_block,
-                                "wrap": "true",
-                            },
-                        ],
-                        "actions": [
-                            {
-                                "type": "Action.OpenUrl",
-                                "title": "View Jira release",
-                                "url": context.card_data["release"]["url"],
-                            },
-                            {
-                                "type": "Action.OpenUrl",
-                                "title": "Open dashboard",
-                                "url": config.services.dashboard.url,
-                            },
-                            {
-                                "type": "Action.OpenUrl",
-                                "title": "Help",
-                                "url": config.services.dashboard.help_url,
-                            },
-                        ]
-                        + (
-                            [
-                                {
-                                    "type": "Action.OpenUrl",
-                                    "title": "View Full Report",
-                                    "url": f"{config.services.dashboard.url}/?tab=history&id={context.execution_id}",
-                                },
-                            ]
-                            if context.execution_id
-                            else []
-                        ),
-                        "msteams": {
-                            "width": "Full",
-                            "entities": context.entities,
-                        },
-                        "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
-                        "version": "1.5",
-                    },
-                },
-                {
-                    "contentType": "application/vnd.microsoft.card.adaptive",
-                    "contentUrl": "null",
-                    "content": {
-                        "type": "AdaptiveCard",
-                        "body": [
-                            {
-                                "type": "TextBlock",
-                                "text": release_name_text,
-                                "wrap": "true",
-                            },
-                            {
-                                "type": "Table",
-                                "columns": [
-                                    {
-                                        "width": 1,
-                                    }
-                                    for _ in range(6)  # Hardcoded 6 columns based on headers
-                                ],
-                                "rows": context.tickets_by_assignee_rows,
-                            },
-                        ],
-                        "msteams": {
-                            "width": "Full",
-                        },
-                        "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
-                        "version": "1.5",
-                    },
-                },
-                {
-                    "contentType": "application/vnd.microsoft.card.adaptive",
-                    "contentUrl": "null",
-                    "content": {
-                        "type": "AdaptiveCard",
-                        "body": [
-                            {
-                                "type": "TextBlock",
-                                "text": f"{context.reply_to_message_id}",
-                                "wrap": "true",
-                            },
-                        ],
-                        "$schema": "https://adaptivecards.io/schemas/adaptive-card.json",
-                        "version": "1.5",
-                    },
-                },
-            ],
-        }
+        # Construct Main Card
+        main_actions = [
+            ActionOpenUrl(title="View Jira release", url=context.card_data["release"]["url"]),
+            ActionOpenUrl(title="Open dashboard", url=config.services.dashboard.url),
+            ActionOpenUrl(title="Help", url=config.services.dashboard.help_url),
+        ]
 
-    def send_message(self, message: dict) -> None:
-        """Send the message to the Teams channel."""
-        self.logger.log("Sending the message on the Teams channel... ", nl=False)
-
-        with requests.Session() as s:
-            retries = Retry(
-                total=5,
-                backoff_factor=0.1,
-                allowed_methods={"GET", "POST"},
-                status_forcelist=[408, 429, 500, 502, 503, 504],
+        if context.execution_id:
+            main_actions.append(
+                ActionOpenUrl(
+                    title="View Full Report",
+                    url=f"{config.services.dashboard.url}/?tab=history&id={context.execution_id}",
+                )
             )
 
-            s.mount("https://", HTTPAdapter(max_retries=retries))
+        extracted_facts = [Fact(title=f["title"], value=f["value"]) for f in context.card_data["properties"]]
 
-            r = s.post(
+        main_card = AdaptiveCard(
+            body=[
+                ColumnSet(
+                    columns=[
+                        Column(
+                            width="auto",
+                            items=[
+                                Image(
+                                    url=f"{context.card_data['project']['avatar']}",
+                                    alt_text=release_name_text,
+                                    size="Small",
+                                    style="Person",
+                                )
+                            ],
+                        ),
+                        Column(
+                            width="stretch",
+                            items=[
+                                TextBlock(text=release_name_text, weight="Bolder", wrap="true"),
+                                TextBlock(text=start_date_text, spacing="None", isSubtle="true", wrap="true"),
+                            ],
+                        ),
+                    ]
+                ),
+                TextBlock(text=f"{context.card_data['description']}", wrap="true"),
+                FactSet(facts=extracted_facts),
+                TextBlock(text=context.tagged_people_text_block, wrap="true"),
+            ],
+            actions=main_actions,
+            msteams=MsTeamsProps(width="Full", entities=context.entities),
+        )
+
+        # Construct Table Card
+        table_card = AdaptiveCard(
+            body=[
+                TextBlock(text=release_name_text, wrap="true"),
+                Table(
+                    columns=[TableColumnDef(width=1) for _ in range(6)],
+                    rows=context.tickets_by_assignee_rows,
+                ),
+            ],
+            msteams=MsTeamsProps(width="Full"),
+        )
+
+        # Construct Reply Reference Card
+        reply_card = AdaptiveCard(body=[TextBlock(text=f"{context.reply_to_message_id}", wrap="true")])
+
+        return TeamsMessage(
+            attachments=[
+                Attachment(content=main_card),
+                Attachment(content=table_card),
+                Attachment(content=reply_card),
+            ]
+        )
+
+    async def send_message(self, message: TeamsMessage) -> None:
+        """Send the message to out MS Teams via HTTP webhook asynchronously."""
+        self.logger.log("Sending the message on the Teams channel... ", nl=False)
+
+        # We configure a custom transport with retries for httpx
+        transport = httpx.AsyncHTTPTransport(retries=5)
+
+        async with httpx.AsyncClient(transport=transport, timeout=10.0) as client:
+            payload = message.model_dump(by_alias=True, exclude_none=True)
+
+            r = await client.post(
                 url=f"{config.services.teams.workflow.host}/"
                 f"powerautomate/automations/direct/workflows/"
                 f"{config.services.teams.workflow.id}/"
                 f"triggers/manual/paths/invoke",
-                json=message,
+                json=payload,
                 params={
                     "api-version": config.services.teams.workflow.api_version,
                     "sp": "/triggers/manual/run",

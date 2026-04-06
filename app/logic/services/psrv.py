@@ -1,18 +1,18 @@
 """PSRV Service Class."""
 
+import asyncio
 import os
 import subprocess  # noqa: S404
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from time import sleep
 from typing import Self
 
+import httpx
 import psutil
-import requests
+from httpx import HTTPStatusError, RequestError
 from psutil import NoSuchProcess
-from requests import RequestException
 
 from app.logic.config import config
 from app.logic.services.mock_services import MockPsrvService
@@ -128,71 +128,86 @@ class PsrvService:
 
         self.process = process
 
-    def login(self) -> requests.Session:
-        """Login to PSRV and return an authenticated session.
+    async def login(self) -> httpx.AsyncClient:
+        """Login to PSRV and return an authenticated async client.
 
         Returns:
-            The authenticated requests loop session.
+            The authenticated httpx Async client loop session.
         """
-        session = requests.Session()
-        session.post(
-            url=f"{self.psrv_config.server_url}/api/login",
-            data={"login": config.services.psrv.user, "password": config.services.psrv.password},
-        ).raise_for_status()
-        return session
+        client = httpx.AsyncClient(timeout=10.0)
+        try:
+            r = await client.post(
+                url=f"{self.psrv_config.server_url}/api/login",
+                data={"login": config.services.psrv.user, "password": config.services.psrv.password},
+            )
+            r.raise_for_status()
+        except Exception:
+            await client.aclose()
+            raise
+        return client
 
-    def reset_repo(self, session: requests.Session) -> None:
+    async def reset_repo(self, client: httpx.AsyncClient) -> None:
         """Reset the local repository."""
-        session.post(f"{self.psrv_config.server_url}/api/repo/reset/repo").raise_for_status()
+        r = await client.post(f"{self.psrv_config.server_url}/api/repo/reset/repo")
+        r.raise_for_status()
 
-    def pull_repo(self, session: requests.Session) -> None:
+    async def pull_repo(self, client: httpx.AsyncClient) -> None:
         """Pull changes from the remote repository."""
-        session.post(f"{self.psrv_config.server_url}/api/repo/pull/repo").raise_for_status()
+        r = await client.post(f"{self.psrv_config.server_url}/api/repo/pull/repo")
+        r.raise_for_status()
 
-    def push_repo(self, session: requests.Session) -> None:
+    async def push_repo(self, client: httpx.AsyncClient) -> None:
         """Push changes to the remote repository."""
-        session.post(f"{self.psrv_config.server_url}/api/repo/push/repo").raise_for_status()
+        r = await client.post(f"{self.psrv_config.server_url}/api/repo/push/repo")
+        r.raise_for_status()
 
-    def sync_tickets(self, session: requests.Session, distribution: str, release_name: str) -> None:
+    async def sync_tickets(self, client: httpx.AsyncClient, distribution: str, release_name: str) -> None:
         """Sync tickets for a given release."""
-        # Note: 'tickets' arg currently unused in payload but kept for signature consistency if needed later
-        session.post(
+        r = await client.post(
             url=f"{self.psrv_config.server_url}/api/distribution/release/{distribution}/{release_name}/tickets",
             json=[],
-        ).raise_for_status()
+        )
+        r.raise_for_status()
 
-    def get_release_info(self, session: requests.Session, distribution: str, release_name: str) -> dict:
+    async def get_release_info(self, client: httpx.AsyncClient, distribution: str, release_name: str) -> dict:
         """Get information about a specific release.
 
         Returns:
             Dictionary containing release information from PSRV.
         """
-        return session.get(
+        r = await client.get(
             f"{self.psrv_config.server_url}/api/distribution/release/{distribution}/{release_name}",
-        ).json()
+        )
+        r.raise_for_status()
+        return r.json()
 
-    def create_dummy_cr(self, session: requests.Session, distribution: str, release_name: str) -> dict:
+    async def create_dummy_cr(self, client: httpx.AsyncClient, distribution: str, release_name: str) -> dict:
         """Create a dummy change request.
 
         Returns:
             Dictionary containing the created dummy change request details.
         """
-        return session.post(
+        r = await client.post(
             url=f"{self.psrv_config.server_url}/api/distribution/changeRequest/{distribution}/{release_name}",
             json={"ticketIds": [], "note": "dummy-cr"},
-        ).json()
+        )
+        r.raise_for_status()
+        return r.json()
 
-    def delete_cr(self, session: requests.Session, cr_url: str) -> None:
+    async def delete_cr(self, client: httpx.AsyncClient, cr_url: str) -> None:
         """Delete a change request."""
-        session.delete(f"{self.psrv_config.server_url}{cr_url}").raise_for_status()
+        r = await client.delete(f"{self.psrv_config.server_url}{cr_url}")
+        r.raise_for_status()
 
-    def get_repo_info(self, session: requests.Session) -> dict:
+    async def get_repo_info(self, client: httpx.AsyncClient) -> dict:
         """Get repository information.
 
         Returns:
             Dictionary containing full repository details.
         """
-        return session.get(f"{self.psrv_config.server_url}/api/repository").json()
+        r = await client.get(f"{self.psrv_config.server_url}/api/repository")
+        r.raise_for_status()
+        return r.json()
 
     @staticmethod
     def find_outdated_packages(dummy_cr: dict, psrv_repo: dict) -> list[dict]:
@@ -223,7 +238,7 @@ class PsrvService:
                 })
         return outdated_packages
 
-    def is_healthy(self) -> bool:
+    async def is_healthy(self) -> bool:
         """Check the health status of the PSRV.
 
         This method attempts to send a GET request to the configured server URL
@@ -238,23 +253,24 @@ class PsrvService:
                   False otherwise.
         """
         try:
-            r = requests.get(self.psrv_config.server_url, timeout=0.2)
-            r.raise_for_status()
-        except RequestException:
+            async with httpx.AsyncClient(timeout=0.2) as client:
+                r = await client.get(self.psrv_config.server_url)
+                r.raise_for_status()
+        except (RequestError, HTTPStatusError):
             return False
         else:
             return True
 
-    def wait_for_health(
+    async def wait_for_health(
         self,
-        timeout: int = 300,
+        timeout_seconds: int = 300,
         check_interval: int = 2,
         logger: Callable[[str], None] | None = None,
     ) -> bool:
-        """Wait for the PSRV to become healthy.
+        """Wait for the PSRV to become healthy asynchronously.
 
         Args:
-            timeout: Maximum time to wait in seconds.
+            timeout_seconds: Maximum time to wait in seconds.
             check_interval: Time to wait between checks in seconds.
             logger: Optional callback to log progress (e.g. print or logger.log).
 
@@ -262,14 +278,14 @@ class PsrvService:
             bool: True if healthy within timeout, False otherwise.
         """
         elapsed = 0
-        while elapsed < timeout:
-            if self.is_healthy():
+        while elapsed < timeout_seconds:
+            if await self.is_healthy():
                 return True
 
             if logger:
                 logger(".")
 
-            sleep(check_interval)
+            await asyncio.sleep(check_interval)
             elapsed += check_interval
 
         return False

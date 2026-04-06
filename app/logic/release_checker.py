@@ -1,5 +1,6 @@
 """Release Checker Logic."""
 
+import asyncio
 import base64
 import datetime
 import sys
@@ -14,6 +15,7 @@ from lucca import LuccaCalendar
 
 from app.logic.config import config
 from app.logic.enums.jira_custom_field import JiraCustomField
+from app.logic.models.teams_card import TableCell, TableRow, TextBlock
 from app.logic.services.history import HistoryService
 from app.logic.services.java import JavaService
 from app.logic.services.jira import get_jira_service
@@ -93,26 +95,33 @@ class ReleaseChecker:
 
         self.logger.log = log_wrapper
 
-    def check(self) -> Any:  # noqa: PLR0914
-        """Check release.
+    async def check_async(self) -> Any:  # noqa: PLR0914
+        """Check release asynchronously with concurrent Jira/PSRV initialization.
 
         Returns:
             The generated pretty table.
         """
-        self._update_tools()
+        # Tools update happens sequentially before network bounds
+        await asyncio.to_thread(self._update_tools)
 
         jira = self._get_jira_client()
-        psrv_config = config.services.psrv
-
-        next_release, jira_release_tickets, jira_release_tickets_ids = self._get_jira_context(jira)
 
         # Generate Execution ID early
         execution_id = str(uuid.uuid4())
 
-        psrv_service = self._start_psrv_service(psrv_config)
+        # Concurrently fetch Jira context and start the PSRV process
+        tasks = await asyncio.gather(
+            asyncio.to_thread(self._get_jira_context, jira),
+            self._start_psrv_service(),
+        )
+
+        jira_context, psrv_service = tasks
+        next_release, jira_release_tickets, jira_release_tickets_ids = jira_context
 
         try:
-            psrv_release_info, outdated_packages = self._interact_with_psrv(psrv_config, next_release)
+            # Await _interact_with_psrv so that it executes properly
+            self.logger.log("Starting interactions with PSRV...")
+            psrv_release_info, outdated_packages = await self._interact_with_psrv(next_release)
         finally:
             if self.stop_psrv:
                 self.logger.log("Stopping the PSRV... ", nl=False)
@@ -162,20 +171,21 @@ class ReleaseChecker:
             t.ticket_id for t in tickets_summary if t.is_on_psrv is True and t.h3_invalid_packages_psrv
         ]
 
-        # Send Teams Notification
-        self._send_teams_notification(
-            jira,
-            next_release,
-            tickets_only_in_jira,
-            psrv_disabled_crs,
-            outdated_packages,
-            tickets_with_invalid_pkgs,
-            unready_tickets,
-            tickets_summary,
-            tickets_only_in_psrv,
-            jira_release_tickets,
-            execution_id,
-        )
+        # Send Teams Notification (also heavy I/O)
+        if getattr(config.services, "teams", None) and config.services.teams.send_notifications:
+            await self._send_teams_notification(
+                jira,
+                next_release,
+                tickets_only_in_jira,
+                psrv_disabled_crs,
+                outdated_packages,
+                tickets_with_invalid_pkgs,
+                unready_tickets,
+                tickets_summary,
+                tickets_only_in_psrv,
+                jira_release_tickets,
+                execution_id,
+            )
 
         # Save History at the very end to capture all logs
         self.logger.log("Saving history... ", nl=False)
@@ -197,7 +207,8 @@ class ReleaseChecker:
             key = assignee.displayName if assignee else "Unassigned"
             serialized_tickets_by_assignee[key] = data
 
-        self.history_service.save_execution(
+        await asyncio.to_thread(
+            self.history_service.save_execution,
             project_key=self.project_key,
             release_name=next_release.name,
             status="success",  # Assuming success if we reached here
@@ -312,7 +323,7 @@ class ReleaseChecker:
 
         return next_release, tickets, [t.key for t in tickets]
 
-    def _start_psrv_service(self, psrv_config: Any) -> Any:  # noqa: ARG002
+    async def _start_psrv_service(self) -> Any:
         """Start the PSRV service if requested.
 
         Returns:
@@ -331,7 +342,7 @@ class ReleaseChecker:
         self.logger.log(f"PSRV started with PID {psrv.pid}.")
 
         self.logger.log("Waiting for PSRV good health status... ", nl=False)
-        if psrv.wait_for_health(logger=lambda msg: self.logger.log(msg, nl=False)):
+        if await psrv.wait_for_health(logger=lambda msg: self.logger.log(msg, nl=False)):
             self.logger.log(" Done!")
         else:
             self.logger.log(" Failed!")
@@ -340,8 +351,8 @@ class ReleaseChecker:
 
         return psrv
 
-    def _interact_with_psrv(self, psrv_config: Any, next_release: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:  # noqa: ARG002
-        """Perform all interactions with the PSRV API.
+    async def _interact_with_psrv(self, next_release: Any) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        """Perform all interactions with the PSRV API asynchronously.
 
         Returns:
             Tuple of PSRV release info and list of outdated packages.
@@ -351,16 +362,16 @@ class ReleaseChecker:
         # Try to use mock if demo mode
         psrv = MockPsrvService.from_config() if config.services.demo_mode else PsrvService.from_config()
 
-        with psrv.login() as session:
+        async with await psrv.login() as session:
             self.logger.log("Logging into PSRV web interface... Done!")
 
             if self.hard_reset_repo:
                 self.logger.log("Hard resetting local repo... ", nl=False)
-                psrv.reset_repo(session)
+                await psrv.reset_repo(session)
                 self.logger.log("Done!")
 
                 self.logger.log("Pulling changes from origin... ", nl=False)
-                psrv.pull_repo(session)
+                await psrv.pull_repo(session)
                 self.logger.log("Done!")
 
             if self.release_prefix == "H3":
@@ -371,24 +382,24 @@ class ReleaseChecker:
 
             if self.resync_tickets:
                 self.logger.log("Syncing all tickets, this may take a few minutes... ", nl=False)
-                psrv.sync_tickets(session, distribution, next_release_name_no_prefix, [])
+                await psrv.sync_tickets(session, distribution, next_release_name_no_prefix)
                 self.logger.log("Done!")
 
             if self.push_commit:
                 self.logger.log("Pushing commit... ", nl=False)
-                psrv.push_repo(session)
+                await psrv.push_repo(session)
                 self.logger.log("Done!")
 
             self.logger.log("Getting release info from PSRV... ", nl=False)
-            psrv_release_info = psrv.get_release_info(session, distribution, next_release_name_no_prefix)
+            psrv_release_info = await psrv.get_release_info(session, distribution, next_release_name_no_prefix)
             self.logger.log("Done!")
 
             self.logger.log("Creating dummy CR... ", nl=False)
-            dummy_cr = psrv.create_dummy_cr(session, distribution, next_release_name_no_prefix)
+            dummy_cr = await psrv.create_dummy_cr(session, distribution, next_release_name_no_prefix)
             self.logger.log("Done!")
 
             self.logger.log("Getting repo information... ", nl=False)
-            psrv_repo = psrv.get_repo_info(session)
+            psrv_repo = await psrv.get_repo_info(session)
             self.logger.log("Done!")
 
             self.logger.log("Finding outdated packages in dummy CR... ", nl=False)
@@ -397,12 +408,12 @@ class ReleaseChecker:
 
             if dummy_cr:
                 self.logger.log("Deleting dummy CR... ", nl=False)
-                psrv.delete_cr(session, dummy_cr["url"])
+                await psrv.delete_cr(session, dummy_cr["url"])
                 self.logger.log("Done!")
 
             return psrv_release_info, outdated_packages
 
-    def _send_teams_notification(  # noqa: PLR0913, PLR0914, PLR0915, PLR0917
+    async def _send_teams_notification(  # noqa: PLR0913, PLR0914, PLR0915, PLR0917
         self,
         jira: Any,
         next_release: Any,
@@ -416,7 +427,7 @@ class ReleaseChecker:
         jira_release_tickets: list[Any],
         execution_id: str,
     ) -> None:
-        """Prepare and send the Teams notification."""
+        """Prepare and send the Teams notification asynchronously."""
         self.logger.log("Preparing the message to send on the Teams channel... ", nl=False)
 
         project_image = jira.get_image_data_for_project(self.project_key)
@@ -499,23 +510,15 @@ class ReleaseChecker:
         ]
 
         tickets_by_assignee_rows = [
-            {
-                "type": "TableRow",
-                "cells": [
-                    {
-                        "type": "TableCell",
-                        "items": [
-                            {
-                                "type": "TextBlock",
-                                "text": t,
-                                "wrap": 1,
-                            },
-                        ],
-                        "style": "accent",
-                    }
+            TableRow(
+                cells=[
+                    TableCell(
+                        items=[TextBlock(text=str(t), wrap="true")],
+                        style="accent",
+                    )
                     for t in tickets_by_assignee_headers
                 ],
-            }
+            )
         ]
         entities = []
         tagged_people_text_block = ""
@@ -560,12 +563,12 @@ class ReleaseChecker:
                                 qc_assignee_user = getattr(t.fields, JiraCustomField.QC_ASSIGNEE, None)
                                 code_reviewer_user = getattr(t.fields, JiraCustomField.CODE_REVIEWER, None)
 
-                                tagged_people_text_block = self.teams_service.process_ticket_reviewer(
+                                tagged_people_text_block = await self.teams_service.process_ticket_reviewer(
                                     qc_assignee_user,
                                     entities,
                                     tagged_people_text_block,
                                 )
-                                tagged_people_text_block = self.teams_service.process_ticket_reviewer(
+                                tagged_people_text_block = await self.teams_service.process_ticket_reviewer(
                                     code_reviewer_user,
                                     entities,
                                     tagged_people_text_block,
@@ -598,4 +601,4 @@ class ReleaseChecker:
         )
         self.logger.log("Done!")
 
-        self.teams_service.send_message(teams_message)
+        await self.teams_service.send_message(teams_message)

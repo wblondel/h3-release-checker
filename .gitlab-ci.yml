@@ -4,8 +4,20 @@ default:
     - docker info
 
 stages:
+  - lint_and_test
   - build
   - push
+
+quality_gates:
+  stage: lint_and_test
+  image: python:3.12-slim
+  before_script:
+    - pip install poetry
+    - poetry install --no-root
+  script:
+    - poetry run ruff check .
+    - poetry run ruff format --check .
+    - poetry run pytest
 
 build:
   stage: build
