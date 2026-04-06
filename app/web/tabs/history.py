@@ -23,7 +23,7 @@ def history_tab(  # noqa: C901, PLR0915
     state = {"selected_id": execution_id}
 
     @ui.refreshable
-    def render_content() -> None:  # noqa: C901, PLR0914, PLR0915
+    def render_content() -> None:  # noqa: C901, PLR0912, PLR0914, PLR0915
         with ui.column().classes("w-full max-w-7xl mx-auto items-stretch"):
             if state["selected_id"]:
                 # Detail View
@@ -38,12 +38,28 @@ def history_tab(  # noqa: C901, PLR0915
 
                     report_name_label = f"Report: {execution['release_name']} ({execution['project_key']})"
                     ui.label(report_name_label).classes("text-xl font-bold")
-                    ui.label(f"Status: {execution['status']}")
+
+                    status = execution["status"]
+                    status_color = "text-red" if status == "error" else "text-green"
+                    ui.label(f"Status: {status}").classes(f"font-semibold {status_color}")
 
                 ui.separator()
 
-                # Report Summary Stats
+                # If the execution failed, show the error and logs, then return early
                 summary = execution["report_summary"]
+                if execution["status"] == "error":
+                    ui.label("This execution failed before completing.").classes("text-lg font-bold text-red mt-2")
+                    error_msg = summary.get("error", "Unknown error")
+                    with ui.expansion("Error Details", icon="error").classes("w-full mt-2").props("default-opened"):
+                        ui.code(error_msg).classes("w-full")
+
+                    with ui.expansion("Execution Logs").classes("w-full mt-2"):
+                        log = ui.log().classes("w-full h-64")
+                        for line in execution.get("logs", []):
+                            log.push(line)
+                    return
+
+                # Report Summary Stats
                 with ui.grid(columns=4).classes("w-full gap-4"):
                     with ui.card().classes("p-4"):
                         ui.label(f"Tickets: {summary.get('tickets_count', 0)}")
@@ -245,6 +261,18 @@ def history_tab(  # noqa: C901, PLR0915
                     rows=executions,
                     pagination=10,
                 ).classes("w-full") as table:
+                    table.add_slot(
+                        "body-cell-status",
+                        """
+                        <q-td :props="props">
+                            <q-badge
+                                :color="props.value === 'error' ? 'red' : 'green'"
+                                :label="props.value"
+                            />
+                        </q-td>
+                        """,
+                    )
+
                     table.add_slot(
                         "body-cell-actions",
                         """

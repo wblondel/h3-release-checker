@@ -3,7 +3,7 @@
 import asyncio
 import base64
 import datetime
-import sys
+import traceback
 import uuid
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -95,7 +95,7 @@ class ReleaseChecker:
 
         self.logger.log = log_wrapper
 
-    async def check_async(self) -> Any:  # noqa: PLR0914
+    async def check_async(self) -> Any:
         """Check release asynchronously with concurrent Jira/PSRV initialization.
 
         Returns:
@@ -109,6 +109,31 @@ class ReleaseChecker:
         # Generate Execution ID early
         execution_id = str(uuid.uuid4())
 
+        try:
+            table = await self._run_check(jira, execution_id)
+        except Exception:
+            # Persist the failure so it appears in history
+            tb_str = traceback.format_exc()
+            self.logger.log(f"[ERROR] {tb_str}")
+            await self._save_failure_record(execution_id, error_traceback=tb_str)
+            raise
+
+        return table
+
+    async def _run_check(  # noqa: PLR0914
+        self,
+        jira: Any,
+        execution_id: str,
+    ) -> Any:
+        """Execute the core release check workflow.
+
+        Args:
+            jira: The Jira client instance.
+            execution_id: Unique identifier for this execution.
+
+        Returns:
+            The generated pretty table.
+        """
         # Concurrently fetch Jira context and start the PSRV process
         tasks = await asyncio.gather(
             asyncio.to_thread(self._get_jira_context, jira),
@@ -211,7 +236,7 @@ class ReleaseChecker:
             self.history_service.save_execution,
             project_key=self.project_key,
             release_name=next_release.name,
-            status="success",  # Assuming success if we reached here
+            status="success",
             report_summary={
                 "tickets_count": len(tickets_summary),
                 "unready_tickets_count": len(unready_tickets),
@@ -245,6 +270,27 @@ class ReleaseChecker:
         self.logger.log("Done!")
 
         return table
+
+    async def _save_failure_record(self, execution_id: str, *, error_traceback: str) -> None:
+        """Persist a failed execution record to history.
+
+        Args:
+            execution_id: The execution identifier.
+            error_traceback: The formatted traceback string.
+        """
+        try:
+            await asyncio.to_thread(
+                self.history_service.save_execution,
+                project_key=self.project_key,
+                release_name=self.release or "unknown",
+                status="error",
+                report_summary={"error": error_traceback},
+                logs=self.execution_logs,
+                execution_id=execution_id,
+            )
+        except Exception:  # noqa: BLE001
+            # If saving itself fails, log it but don't mask the original error
+            self.logger.log("[WARNING] Failed to save error record to history.")
 
     def _update_tools(self) -> None:
         """Update the tools."""
@@ -356,6 +402,9 @@ class ReleaseChecker:
 
         Returns:
             Tuple of PSRV release info and list of outdated packages.
+
+        Raises:
+            RuntimeError: If the release prefix is unsupported.
         """
         next_release_name_no_prefix = next_release.name[len(self.release_prefix) + 1 :]
 
@@ -377,8 +426,8 @@ class ReleaseChecker:
             if self.release_prefix == "H3":
                 distribution = "HMM"
             else:
-                self.logger.log("Distribution not found.")
-                sys.exit(1)
+                msg = f"Unsupported release prefix: '{self.release_prefix}'. Only 'H3' is supported."
+                raise RuntimeError(msg)
 
             if self.resync_tickets:
                 self.logger.log("Syncing all tickets, this may take a few minutes... ", nl=False)
