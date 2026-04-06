@@ -92,14 +92,14 @@ def history_tab(
         render_content.refresh()
 
     # Efficient auto-refresh mechanism
-    last_file_count = [len(list(service.storage_dir.glob("*.json")))]
+    last_count = [service.count_executions()]
 
     def check_refresh() -> None:
         # Only refresh if we're not currently looking at a specific detail view
         if not state["selected_id"]:
-            current_count = len(list(service.storage_dir.glob("*.json")))
-            if current_count != last_file_count[0]:
-                last_file_count[0] = current_count
+            current_count = service.count_executions()
+            if current_count != last_count[0]:
+                last_count[0] = current_count
                 render_content.refresh()
 
     ui.timer(2.0, check_refresh)

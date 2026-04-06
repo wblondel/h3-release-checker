@@ -1,41 +1,23 @@
-"""History service for execution tracking."""
+"""History service for execution tracking using SQLAlchemy + SQLite."""
 
 import datetime
-import json
-import operator
 import uuid
-from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import Any
 
-from app.logic.config import config
-
-
-@dataclass
-class ExecutionRecord:
-    """Record of a task execution."""
-
-    id: str
-    timestamp: str
-    project_key: str
-    release_name: str
-    status: str
-    report_summary: dict[str, Any]
-    logs: list[str]
-    duration_seconds: float | None = None
+from app.logic.models.execution import ExecutionRecord
+from app.logic.services.database import get_session_factory, init_db
 
 
 class HistoryService:
-    """Service to handle saving and retrieving execution histories."""
+    """Service to handle saving and retrieving execution histories.
 
-    def __init__(self, storage_dir: Path | None = None) -> None:
-        """Initialize history service.
+    Uses SQLAlchemy with a SQLite backend to persist execution records.
+    """
 
-        Args:
-            storage_dir: Optional override for the storage directory.
-        """
-        self.storage_dir = storage_dir or (config.filesystem.path / "history")
-        self.storage_dir.mkdir(parents=True, exist_ok=True)
+    def __init__(self) -> None:
+        """Initialize history service and ensure the database tables exist."""
+        init_db()
+        self._session_factory = get_session_factory()
 
     def save_execution(
         self,
@@ -50,6 +32,9 @@ class HistoryService:
     ) -> str:
         """Save an execution record and return its ID.
 
+        If an execution with the same ID already exists, it will be updated
+        (used for upgrading status from 'success' to 'partial').
+
         Args:
             project_key: The project key.
             release_name: The release name.
@@ -63,22 +48,31 @@ class HistoryService:
             The execution ID.
         """
         execution_id = execution_id or str(uuid.uuid4())
-        timestamp = datetime.datetime.now().isoformat()
 
-        record = ExecutionRecord(
-            id=execution_id,
-            timestamp=timestamp,
-            project_key=project_key,
-            release_name=release_name,
-            status=status,
-            report_summary=report_summary,
-            logs=logs,
-            duration_seconds=duration_seconds,
-        )
+        with self._session_factory() as session:
+            # Check if record already exists (for upsert on partial status)
+            existing = session.get(ExecutionRecord, execution_id)
 
-        file_path = self.storage_dir / f"{execution_id}.json"
-        with Path(file_path).open("w", encoding="utf-8") as f:
-            json.dump(asdict(record), f, indent=2)
+            if existing:
+                existing.status = status
+                existing.report_summary = report_summary
+                existing.logs = logs
+                existing.duration_seconds = duration_seconds
+                existing.timestamp = datetime.datetime.now().isoformat()
+            else:
+                record = ExecutionRecord(
+                    id=execution_id,
+                    timestamp=datetime.datetime.now().isoformat(),
+                    project_key=project_key,
+                    release_name=release_name,
+                    status=status,
+                    duration_seconds=duration_seconds,
+                )
+                record.report_summary = report_summary
+                record.logs = logs
+                session.add(record)
+
+            session.commit()
 
         return execution_id
 
@@ -86,26 +80,11 @@ class HistoryService:
         """List all executions, sorted by timestamp descending.
 
         Returns:
-            List of executions.
+            List of execution metadata dictionaries.
         """
-        executions = []
-        for file_path in self.storage_dir.glob("*.json"):
-            try:
-                with Path(file_path).open(encoding="utf-8") as f:
-                    data = json.load(f)
-                    # We only need metadata for the list view
-                    executions.append({
-                        "id": data["id"],
-                        "timestamp": data["timestamp"],
-                        "project_key": data["project_key"],
-                        "release_name": data["release_name"],
-                        "status": data["status"],
-                        "duration_seconds": data.get("duration_seconds"),
-                    })
-            except (json.JSONDecodeError, KeyError):
-                continue
-
-        return sorted(executions, key=operator.itemgetter("timestamp"), reverse=True)
+        with self._session_factory() as session:
+            records = session.query(ExecutionRecord).order_by(ExecutionRecord.timestamp.desc()).all()
+            return [r.to_list_dict() for r in records]
 
     def get_execution(self, execution_id: str) -> dict[str, Any] | None:
         """Get full details of a specific execution.
@@ -116,15 +95,11 @@ class HistoryService:
         Returns:
             The execution details or None if not found.
         """
-        file_path = self.storage_dir / f"{execution_id}.json"
-        if not file_path.exists():
-            return None
-
-        try:
-            with Path(file_path).open(encoding="utf-8") as f:
-                return json.load(f)
-        except json.JSONDecodeError:
-            return None
+        with self._session_factory() as session:
+            record = session.get(ExecutionRecord, execution_id)
+            if record is None:
+                return None
+            return record.to_dict()
 
     def delete_execution(self, execution_id: str) -> bool:
         """Delete a specific execution record.
@@ -133,13 +108,15 @@ class HistoryService:
             execution_id: The ID to delete.
 
         Returns:
-            True if the file was deleted, False if not found.
+            True if the record was deleted, False if not found.
         """
-        file_path = self.storage_dir / f"{execution_id}.json"
-        if file_path.exists():
-            file_path.unlink()
+        with self._session_factory() as session:
+            record = session.get(ExecutionRecord, execution_id)
+            if record is None:
+                return False
+            session.delete(record)
+            session.commit()
             return True
-        return False
 
     def delete_all_executions(self) -> int:
         """Delete all execution records.
@@ -147,8 +124,16 @@ class HistoryService:
         Returns:
             The number of records deleted.
         """
-        count = 0
-        for file_path in self.storage_dir.glob("*.json"):
-            file_path.unlink()
-            count += 1
-        return count
+        with self._session_factory() as session:
+            count = session.query(ExecutionRecord).delete()
+            session.commit()
+            return count
+
+    def count_executions(self) -> int:
+        """Count the total number of execution records.
+
+        Returns:
+            The total count.
+        """
+        with self._session_factory() as session:
+            return session.query(ExecutionRecord).count()
