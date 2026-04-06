@@ -120,3 +120,30 @@ class HistoryService:
                 return json.load(f)
         except json.JSONDecodeError:
             return None
+
+    def delete_execution(self, execution_id: str) -> bool:
+        """Delete a specific execution record.
+
+        Args:
+            execution_id: The ID to delete.
+
+        Returns:
+            True if the file was deleted, False if not found.
+        """
+        file_path = self.storage_dir / f"{execution_id}.json"
+        if file_path.exists():
+            file_path.unlink()
+            return True
+        return False
+
+    def delete_all_executions(self) -> int:
+        """Delete all execution records.
+
+        Returns:
+            The number of records deleted.
+        """
+        count = 0
+        for file_path in self.storage_dir.glob("*.json"):
+            file_path.unlink()
+            count += 1
+        return count
