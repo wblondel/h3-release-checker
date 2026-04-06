@@ -1,15 +1,21 @@
 """History tab definition for the web UI."""
 
+from collections.abc import Callable
+
 from nicegui import ui
 
 from app.logic.services.history import HistoryService
 
 
-def history_tab(execution_id: str | None = None) -> None:  # noqa: C901, PLR0915
+def history_tab(  # noqa: C901, PLR0915
+    execution_id: str | None = None,
+    on_navigate: Callable[[str | None], None] | None = None,
+) -> None:
     """Render the history tab.
 
     Args:
         execution_id: Optional ID to auto-load.
+        on_navigate: Callback to update the browser URL on navigation.
     """
     service = HistoryService()
 
@@ -257,10 +263,14 @@ def history_tab(execution_id: str | None = None) -> None:  # noqa: C901, PLR0915
 
     def show_list() -> None:
         state["selected_id"] = None
+        if on_navigate:
+            on_navigate(None)
         render_content.refresh()
 
     def show_detail(id_val: str) -> None:
         state["selected_id"] = id_val
+        if on_navigate:
+            on_navigate(id_val)
         render_content.refresh()
 
     # Efficient auto-refresh mechanism
