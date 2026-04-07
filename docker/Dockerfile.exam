@@ -15,7 +15,7 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=on \
     PIP_DEFAULT_TIMEOUT=100 \
     \
-    POETRY_VERSION=2.2.1 \
+    POETRY_VERSION=2.3.2 \
     POETRY_HOME="/opt/poetry" \
     POETRY_VIRTUALENVS_IN_PROJECT=1 \
     POETRY_VIRTUALENVS_CREATE=1 \
@@ -71,7 +71,7 @@ RUN mkdir -p /home/appuser/.ssh && chown -R appuser:appuser /home/appuser/.ssh
 
 USER appuser
 
-ENTRYPOINT ["uvicorn", "--reload", "--host", "0.0.0.0", "release_check.web.main:app"]
+ENTRYPOINT ["python", "-m", "app.web.main"]
 
 ################################
 # production                   #
@@ -81,7 +81,7 @@ FROM python-base AS production
 RUN groupadd -r appuser && useradd -r -g appuser appuser
 
 COPY --from=builder-base $PYSETUP_PATH $PYSETUP_PATH
-COPY ./release_check /app/release_check
+COPY ./app /app/app
 
 WORKDIR /app
 
@@ -90,4 +90,4 @@ RUN mkdir -p /home/appuser/.ssh && chown -R appuser:appuser /home/appuser/.ssh
 
 USER appuser
 
-ENTRYPOINT ["uvicorn", "--host", "0.0.0.0", "--timeout-graceful-shutdown", "1", "release_check.web.main:app"]
+ENTRYPOINT ["python", "-m", "app.web.main"]
