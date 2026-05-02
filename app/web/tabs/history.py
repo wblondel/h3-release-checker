@@ -366,7 +366,7 @@ def _render_assignee_table(summary: dict) -> None:
             formatted_row = {
                 "assignee": assignee_name,
                 "missing_psrv": ", ".join(data.get("missing_psrv", [])),
-                "missing_jira_invalid_fv": ", ".join(missing_jira_invalid_fv),
+                "missing_jira_invalid_fv": ", ".join(set(missing_jira_invalid_fv)),
                 "disabled_crs": ", ".join(data.get("disabled_change_requests", [])),
                 "invalid_h3_pkgs": ", ".join(data.get("invalid_h3_packages", [])),
                 "unready": ", ".join(data.get("unready", [])),
