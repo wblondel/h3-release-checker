@@ -1,5 +1,6 @@
 """Typer CLI application."""
 
+import asyncio
 from typing import Annotated
 
 import typer
@@ -131,7 +132,7 @@ def check(
     )
 
     try:
-        report = checker.check()
+        report = asyncio.run(checker.check_async())
         console.print(report)
     except Exception as e:
         console.print(f"[bold red]Error:[/bold red] {e}")
@@ -200,7 +201,7 @@ def start_tool(
         console.print(f"PSRV started with PID {psrv.pid}.")
 
         console.print("Waiting for PSRV good health status...", end="")
-        if psrv.wait_for_health(logger=lambda msg: console.print(msg, end="")):
+        if asyncio.run(psrv.wait_for_health(logger=lambda msg: console.print(msg, end=""))):
             console.print("\n[green]PSRV health is good![/green]")
         else:
             console.print("\n[red]PSRV failed to start (timeout).[/red]")
