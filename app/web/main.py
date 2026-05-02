@@ -153,7 +153,7 @@ def _render_header(user_name: str, role: str) -> None:
         role: The user's role.
     """
     with ui.row().classes("w-full items-center justify-between px-4"):
-        ui.markdown("## Release Check Audit").classes("text-center flex-grow")
+        ui.markdown("## Release Checker").classes("text-center flex-grow")
 
         with ui.row().classes("items-center gap-2"):
             ui.icon("person", size="sm")
@@ -227,7 +227,7 @@ def run_web() -> None:
                     role=role,
                 )
 
-    ui.run(title="Release Check", port=8080, reload=False, storage_secret="secret-key")  # noqa: S106
+    ui.run(title="Release Checker", port=8080, reload=False, storage_secret="secret-key")  # noqa: S106
 
 
 def _history_navigate(execution_id: str | None) -> None:
