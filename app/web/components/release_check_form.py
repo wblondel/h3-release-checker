@@ -32,7 +32,7 @@ class ReleaseCheckForm(ui.card):
         """Initialize form."""
         super().__init__(*args, **kwargs)
         self.log_area = None
-        self.classes("w-1/3")
+        self.classes("w-2/3")
 
         with self:
             ui.label("Configuration").classes("text-xl font-bold mb-4")

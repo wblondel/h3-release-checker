@@ -20,6 +20,8 @@ class PsrvControl(ui.card):
             ui.label("PSRV Control").classes("text-xl font-bold mb-4")
             self.psrv_log = ui.log().classes("w-full h-40 font-mono text-xs bg-gray-100 p-2 mb-2")
 
+            ui.row().classes("w-full items-center mb-3")
+
             with ui.row().classes("justify-center"):
                 self.btn_start = ui.button("Start PSRV", on_click=self.start_psrv_action).classes("bg-green-500")
                 self.btn_stop = ui.button("Stop PSRV", on_click=self.stop_psrv_action).classes("bg-red-500")
