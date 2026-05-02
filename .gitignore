@@ -272,3 +272,4 @@ storage/
 .nicegui/
 conf/
 vendor/
+.docs/
