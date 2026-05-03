@@ -73,7 +73,7 @@ ignore = [
 "app/logic/services/history.py" = ["PLR0913"]
 "app/logic/services/ldap.py" = ["PLR0913"]
 "app/logic/clients/jira_client.py" = ["PLR0913"]
-"tests/**/*.py" = ["S101", "D", "ANN", "ARG"]
+"tests/**/*.py" = ["S101", "D", "ANN", "ARG", "SLF001"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

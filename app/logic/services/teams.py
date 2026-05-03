@@ -287,11 +287,19 @@ class TeamsService:
         # Construct Main Card
         main_actions = [
             ActionOpenUrl(title="View Jira release", url=context.card_data["release"]["url"]),
-            ActionOpenUrl(title="Open dashboard", url=config.services.dashboard.url),
-            ActionOpenUrl(title="Help", url=config.services.dashboard.help_url),
         ]
 
-        if context.execution_id:
+        if config.services.dashboard.url:
+            main_actions.append(
+                ActionOpenUrl(title="Open dashboard", url=config.services.dashboard.url),
+            )
+
+        if config.services.dashboard.help_url:
+            main_actions.append(
+                ActionOpenUrl(title="Help", url=config.services.dashboard.help_url),
+            )
+
+        if context.execution_id and config.services.dashboard.url:
             main_actions.append(
                 ActionOpenUrl(
                     title="View Full Report",
