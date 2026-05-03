@@ -17,7 +17,7 @@ ENV PYTHONUNBUFFERED=1 \
     \
     # poetry
     # https://python-poetry.org/docs/configuration/#using-environment-variables
-    POETRY_VERSION=2.2.1 \
+    POETRY_VERSION=2.3.2 \
     # make poetry install to this location
     POETRY_HOME="/opt/poetry" \
     # make poetry create the virtual environment in the project's root
@@ -89,7 +89,7 @@ RUN chown -R appuser:appuser /home/appuser/.ssh
 # Switch to the non-root user
 USER appuser
 
-ENTRYPOINT ["uvicorn", "--reload", "--host", "0.0.0.0", "release_check.web.main:app"]
+ENTRYPOINT ["python", "-m", "app.web.main"]
 
 ################################
 # production                   #
@@ -102,7 +102,7 @@ RUN groupadd -r appuser && useradd -r -g appuser appuser
 
 COPY --from=builder-base /root/.ssh/ /home/appuser/.ssh/
 COPY --from=builder-base $PYSETUP_PATH $PYSETUP_PATH
-COPY ./release_check /app/release_check
+COPY ./app /app/app
 
 WORKDIR /app
 
@@ -113,4 +113,4 @@ RUN chown -R appuser:appuser /home/appuser/.ssh
 # Switch to the non-root user
 USER appuser
 
-ENTRYPOINT ["uvicorn", "--host", "0.0.0.0", "--timeout-graceful-shutdown", "1", "release_check.web.main:app"]
+ENTRYPOINT ["python", "-m", "app.web.main"]
