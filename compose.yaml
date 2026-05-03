@@ -8,8 +8,9 @@ services:
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
+      - NICEGUI_STORAGE_PATH=/app/storage/.nicegui
     ports:
-      - "14080:8000"
+      - "14080:8080"
     volumes:
       - ./.env.docker:/app/.env:ro
     profiles:
@@ -24,10 +25,11 @@ services:
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
+      - NICEGUI_STORAGE_PATH=/app/storage/.nicegui
     ports:
-      - "14080:8000"
+      - "14080:8080"
     volumes:
-      - ./release_check:/app/release_check
+      - ./app:/app/app
       - ./.env.docker:/app/.env:ro
     profiles:
       - dev
@@ -38,8 +40,9 @@ services:
     environment:
       - HOME=/home/appuser
       - JAVA_TOOL_OPTIONS=-Duser.home=/home/appuser
+      - NICEGUI_STORAGE_PATH=/app/storage/.nicegui
     ports:
-      - "14080:8000"
+      - "14080:8080"
     volumes:
       - ./.env.docker:/app/.env:ro
     profiles:
